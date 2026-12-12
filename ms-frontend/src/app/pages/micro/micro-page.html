@@ -1,0 +1,61 @@
+<section class="card">
+  <h2>{{ editandoId() ? 'Editar micro' : 'Nuevo micro' }}</h2>
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="form">
+    <label>
+      Placa
+      <input formControlName="placa" placeholder="Ej. V2A-123">
+    </label>
+    <label>
+      Empresa
+      <input formControlName="empresa" placeholder="Ej. Empresa Los Andes">
+    </label>
+    <label>
+      Capacidad (pasajeros)
+      <input type="number" formControlName="capacidad">
+    </label>
+    <label>
+      Ruta
+      <select formControlName="rutaId">
+        <option [ngValue]="0" disabled>Seleccione</option>
+        @for (r of rutas(); track r.id) {
+          <option [ngValue]="r.id">{{ r.nombre }}</option>
+        }
+      </select>
+    </label>
+    @if (form.touched && form.invalid) {
+      <small class="error">Complete placa, empresa, capacidad mayor a 0 y ruta</small>
+    }
+    <div class="acciones">
+      <button type="submit">{{ editandoId() ? 'Actualizar' : 'Guardar' }}</button>
+      @if (editandoId()) {
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      }
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Micros</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Placa</th><th>Empresa</th><th>Capacidad</th><th>Ruta</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (m of micros(); track m.id) {
+        <tr>
+          <td>{{ m.id }}</td>
+          <td>{{ m.placa }}</td>
+          <td>{{ m.empresa }}</td>
+          <td>{{ m.capacidad }}</td>
+          <td>{{ m.ruta?.nombre }}</td>
+          <td class="acciones">
+            <button class="secundario" (click)="editar(m)">Editar</button>
+            <button class="peligro" (click)="eliminar(m)">Eliminar</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="6">No hay micros registrados</td></tr>
+      }
+    </tbody>
+  </table>
+</section>

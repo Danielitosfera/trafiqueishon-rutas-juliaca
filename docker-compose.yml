@@ -1,0 +1,83 @@
+# Trafiqueishon - Rutas de Juliaca: toda la pila con un comando
+#   docker compose up -d --build
+# Variables (archivo .env, ver .env.example): DB_PASSWORD, CONFIG_PASSWORD, CONFIG_GIT_URI, CONFIG_GIT_USER, CONFIG_GIT_TOKEN
+x-servicio: &servicio
+  restart: unless-stopped
+  environment: &env
+    CONFIG_HOST: ms-config-server
+    CONFIG_USER: ${CONFIG_USER:-root}
+    CONFIG_PASSWORD: ${CONFIG_PASSWORD:-123456}
+    EUREKA_HOST: ms-eureka-server
+    EUREKA_INSTANCE_HOST: ${EUREKA_INSTANCE_HOST:-localhost}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ms_catalogo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-123456}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL","pg_isready -U postgres"], interval: 5s, retries: 20}
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ms_producto
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
+    volumes: [mysqldata:/var/lib/mysql]
+    healthcheck: {test: ["CMD","mysqladmin","ping","-h","localhost","-p${DB_PASSWORD:-123456}"], interval: 5s, retries: 30}
+
+  ms-config-server:
+    <<: *servicio
+    build: ./ms-config-server
+    environment:
+      <<: *env
+      CONFIG_GIT_URI: ${CONFIG_GIT_URI:-https://github.com/Danielitosfera/trafiqueishon-rutas-config.git}
+      CONFIG_GIT_USER: ${CONFIG_GIT_USER:-}
+      CONFIG_GIT_TOKEN: ${CONFIG_GIT_TOKEN:-}
+    ports: ["7070:7070"]
+
+  ms-eureka-server:
+    <<: *servicio
+    build: ./ms-eureka-server
+    depends_on: [ms-config-server]
+    ports: ["8761:8761"]
+
+  ms-catalogo-service:
+    <<: *servicio
+    build: ./ms-catalogo-service
+    environment:
+      <<: *env
+      DB_HOST: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-123456}
+      EUREKA_INSTANCE_HOST: ms-catalogo-service
+    depends_on: [ms-eureka-server, postgres]
+
+  ms-producto-service:
+    <<: *servicio
+    build: ./ms-producto-service
+    environment:
+      <<: *env
+      DB_HOST: mysql
+      DB_PASSWORD: ${DB_PASSWORD:-123456}
+      EUREKA_INSTANCE_HOST: ms-producto-service
+    depends_on: [ms-eureka-server, mysql]
+
+  ms-gateway-server:
+    <<: *servicio
+    build: ./ms-gateway-server
+    environment:
+      <<: *env
+      EUREKA_INSTANCE_HOST: ms-gateway-server
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
+    depends_on: [ms-eureka-server]
+    ports: ["8080:8080"]
+
+  ms-frontend:
+    build: ./ms-frontend
+    ports: ["4200:80"]
+    depends_on: [ms-gateway-server]
+
+volumes:
+  pgdata:
+  mysqldata:
