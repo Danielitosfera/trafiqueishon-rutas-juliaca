@@ -9,8 +9,8 @@
 set -e
 : "${GITHUB_USER:?Define GITHUB_USER}"; : "${GITHUB_TOKEN:?Define GITHUB_TOKEN}"
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
-REPOS=("trafiqueishon-rutas:$RAIZ:Trafiqueishon - Rutas de Juliaca: microservicios (Spring Boot 4, Eureka, Gateway, Angular)"
-       "trafiqueishon-rutas-config:$RAIZ/../trafiqueishon-rutas-config:Configuracion centralizada (Spring Cloud Config)")
+REPOS=("trafiqueishon-rutas-juliaca:$RAIZ:Trafiqueishon - Rutas de Juliaca: microservicios (Spring Boot 4, Eureka, Gateway, Angular)"
+       "trafiqueishon-rutas-juliaca-config:$RAIZ/../trafiqueishon-rutas-juliaca-config:Configuracion centralizada (Spring Cloud Config)")
 
 for entrada in "${REPOS[@]}"; do
   IFS=: read -r nombre carpeta descripcion <<<"$entrada"

@@ -43,7 +43,7 @@ services:
     build: ./ms-config-server
     environment:
       <<: *env
-      CONFIG_GIT_URI: ${CONFIG_GIT_URI:-https://github.com/Danielitosfera/trafiqueishon-rutas-config.git}
+      CONFIG_GIT_URI: ${CONFIG_GIT_URI:-https://github.com/Danielitosfera/trafiqueishon-rutas-juliaca-config.git}
       CONFIG_GIT_USER: ${CONFIG_GIT_USER:-}
       CONFIG_GIT_TOKEN: ${CONFIG_GIT_TOKEN:-}
     ports: ["7070:7070"]

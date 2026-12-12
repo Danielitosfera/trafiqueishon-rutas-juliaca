@@ -1,8 +1,8 @@
-# Prueba local sin GitHub: usa la carpeta hermana ../trafiqueishon-rutas-config
+# Prueba local sin GitHub: usa la carpeta hermana ../trafiqueishon-rutas-juliaca-config
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 services:
   ms-config-server:
     environment:
       CONFIG_GIT_URI: file:///config
     volumes:
-      - ../trafiqueishon-rutas-config:/config:ro
+      - ../trafiqueishon-rutas-juliaca-config:/config:ro

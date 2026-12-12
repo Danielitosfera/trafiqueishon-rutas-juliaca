@@ -6,10 +6,10 @@
 # Requisito: haber ejecutado antes ./herramientas/1-bases.sh
 set -e
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
-# Sin GitHub: el Config Server lee la carpeta hermana trafiqueishon-rutas-config.
-# Con GitHub: export CONFIG_GIT_URI=https://github.com/<usuario>/trafiqueishon-rutas-config.git CONFIG_GIT_USER=... CONFIG_GIT_TOKEN=...
+# Sin GitHub: el Config Server lee la carpeta hermana trafiqueishon-rutas-juliaca-config.
+# Con GitHub: export CONFIG_GIT_URI=https://github.com/<usuario>/trafiqueishon-rutas-juliaca-config.git CONFIG_GIT_USER=... CONFIG_GIT_TOKEN=...
 if [ -z "$CONFIG_GIT_URI" ]; then
-  CONFIG_GIT_URI="file://$(cd "$RAIZ/../trafiqueishon-rutas-config" && pwd)"
+  CONFIG_GIT_URI="file://$(cd "$RAIZ/../trafiqueishon-rutas-juliaca-config" && pwd)"
 fi
 DOS=0; FRONT=1
 for a in "$@"; do case $a in --dos-instancias) DOS=1;; --sin-frontend) FRONT=0;; esac; done

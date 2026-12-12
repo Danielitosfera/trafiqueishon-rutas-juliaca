@@ -15,7 +15,7 @@ Angular :4200 ──► ms-gateway-server :8080 ──► ms-rutas-service      
 
 | Servicio | Puerto | Base de datos | Qué hace |
 |---|---|---|---|
-| `ms-config-server` | 7070 | repo `trafiqueishon-rutas-config` | Configuración centralizada |
+| `ms-config-server` | 7070 | repo `trafiqueishon-rutas-juliaca-config` | Configuración centralizada |
 | `ms-eureka-server` | 8761 | – | Registro y descubrimiento |
 | `ms-gateway-server` | 8080 | – | Único punto de entrada, CORS, enrutamiento `lb://` |
 | `ms-rutas-service` | 8081 (+8082) | **PostgreSQL + PostGIS** | Rutas, paraderos (por coordenadas), trazados de **ida y vuelta**, rutas y paraderos cercanos |
@@ -69,9 +69,9 @@ Requisitos: JDK 17+, Maven, Docker y una terminal gráfica. Angular usa una copi
 ./herramientas/3-parar.sh --bases                # apagar todo
 ```
 Espera ~2 minutos y abre: **http://localhost:4200** (mapa) · http://localhost:8761 (Eureka) · Swagger en `:8081 :8083 :8084 :8085` (`/doc/swagger-ui.html`).
-Sin GitHub, el Config Server lee la carpeta hermana `../trafiqueishon-rutas-config`. Para leer de GitHub: `CONFIG_GIT_URI`, `CONFIG_GIT_USER`, `CONFIG_GIT_TOKEN`.
+Sin GitHub, el Config Server lee la carpeta hermana `../trafiqueishon-rutas-juliaca-config`. Para leer de GitHub: `CONFIG_GIT_URI`, `CONFIG_GIT_USER`, `CONFIG_GIT_TOKEN`.
 
-En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONFIG_GIT_URI=file:///ruta/trafiqueishon-rutas-config` y el puerto de su base (`DB_PORT=5433` rutas · `DB_PORT=3307` flota · `REDIS_PORT=6380` · `MONGO_PORT=27018`).
+En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONFIG_GIT_URI=file:///ruta/trafiqueishon-rutas-juliaca-config` y el puerto de su base (`DB_PORT=5433` rutas · `DB_PORT=3307` flota · `REDIS_PORT=6380` · `MONGO_PORT=27018`).
 
 ### Qué mostrar
 - **LoadBalancer:** llama varias veces a `/ruta/1` y mira cómo se alternan las ventanas 8081 y 8082.
@@ -91,7 +91,7 @@ Despliegue en Azure, costos y 10 000 usuarios simultáneos: ver **[AZURE.md](AZU
 ## Subir a GitHub
 ```bash
 export GITHUB_USER=<usuario> GITHUB_TOKEN=<token personal con permiso repo>
-./herramientas/subir-a-github.sh      # crea 2 repos PRIVADOS y sube trafiqueishon-rutas y trafiqueishon-rutas-config
+./herramientas/subir-a-github.sh      # crea 2 repos PRIVADOS y sube trafiqueishon-rutas-juliaca y trafiqueishon-rutas-juliaca-config
 ```
 
 ## Límites conocidos (honestos)

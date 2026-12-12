@@ -12,8 +12,8 @@ spring:
     config:
       server:
         git:
-          # Repositorio de configuracion (privado): trafiqueishon-rutas-config
-          uri: ${CONFIG_GIT_URI:https://github.com/Danielitosfera/trafiqueishon-rutas-config.git}
+          # Repositorio de configuracion (privado): trafiqueishon-rutas-juliaca-config
+          uri: ${CONFIG_GIT_URI:https://github.com/Danielitosfera/trafiqueishon-rutas-juliaca-config.git}
           searchPaths: config-data
           default-label: main
           username: ${CONFIG_GIT_USER:}
