@@ -27,6 +27,17 @@ services:
     volumes: [mysqldata:/var/lib/mysql]
     healthcheck: {test: ["CMD","mysqladmin","ping","-h","localhost","-p${DB_PASSWORD:-123456}"], interval: 5s, retries: 30}
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck: {test: ["CMD","redis-cli","ping"], interval: 5s, retries: 20}
+
+  mongo:
+    image: mongo:7
+    volumes: [mongodata:/data/db]
+    healthcheck: {test: ["CMD","mongosh","--quiet","--eval","db.runCommand({ping:1}).ok"], interval: 5s, retries: 20}
+
   ms-config-server:
     <<: *servicio
     build: ./ms-config-server
@@ -63,6 +74,25 @@ services:
       EUREKA_INSTANCE_HOST: ms-flota-service
     depends_on: [ms-eureka-server, mysql]
 
+  ms-seguimiento-service:
+    <<: *servicio
+    build: ./ms-seguimiento-service
+    environment:
+      <<: *env
+      REDIS_HOST: redis
+      SIMULACION: ${SIMULACION:-true}     # SOLO DEMO (micros virtuales). En produccion: false
+      EUREKA_INSTANCE_HOST: ms-seguimiento-service
+    depends_on: [ms-eureka-server, redis]
+
+  ms-pasajeros-service:
+    <<: *servicio
+    build: ./ms-pasajeros-service
+    environment:
+      <<: *env
+      MONGO_HOST: mongo
+      EUREKA_INSTANCE_HOST: ms-pasajeros-service
+    depends_on: [ms-eureka-server, mongo]
+
   ms-gateway-server:
     <<: *servicio
     build: ./ms-gateway-server
@@ -81,3 +111,5 @@ services:
 volumes:
   pgdata:
   mysqldata:
+  redisdata:
+  mongodata:

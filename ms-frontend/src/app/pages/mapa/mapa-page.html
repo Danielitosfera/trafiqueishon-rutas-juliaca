@@ -1,0 +1,54 @@
+<div class="mapa-layout">
+  <div id="mapa" class="mapa"></div>
+
+  <aside class="panel">
+    <div class="acciones">
+      <button (click)="miUbicacion()">📍 Mi ubicación</button>
+    </div>
+    <p class="ayuda">Toca el mapa para elegir dónde estás. Se muestran las 5 rutas más cercanas.</p>
+
+    @if (sinSenal()) { <p class="error">Sin conexión con el seguimiento en vivo</p> }
+    <h3>Rutas cercanas @if (buscando()) { <small>buscando…</small> }</h3>
+    <ul class="rutas">
+      @for (c of cercanas(); track c.ruta.id) {
+        <li [class.activa]="seleccionada() === c.ruta.id" (click)="elegir(c.ruta.id!)">
+          <span class="muestra" [style.background]="c.ruta.color"></span>
+          <div>
+            <strong>{{ c.ruta.codigo }}</strong>
+            <small>{{ c.ruta.nombre }}</small>
+            <small>a {{ c.distanciaM | number: '1.0-0' }} m de ti</small>
+          </div>
+        </li>
+      } @empty {
+        @if (!buscando()) { <li class="vacio">No hay rutas cercanas</li> }
+      }
+    </ul>
+
+    @if (seleccionada() !== null) {
+      <div class="sentidos">
+        <button [class.secundario]="sentido() !== 'AMBAS'" (click)="cambiarSentido('AMBAS')">Ida y vuelta</button>
+        <button [class.secundario]="sentido() !== 'IDA'" (click)="cambiarSentido('IDA')">Ida</button>
+        <button [class.secundario]="sentido() !== 'VUELTA'" (click)="cambiarSentido('VUELTA')">Vuelta</button>
+      </div>
+      @for (e of etas(); track e.sentido) {
+        <div class="eta" [class.sin]="e.eta.llegadas.length === 0">
+          <strong>{{ e.sentido === 'IDA' ? 'Ida' : 'Vuelta' }}: {{ e.eta.mensaje }}</strong>
+          <small>Tu paradero: {{ e.parada }} ({{ e.metros | number: '1.0-0' }} m)</small>
+          @for (l of e.eta.llegadas; track l.placa) {
+            <span class="llegada">🚌 {{ l.placa }} · {{ l.llegaEnSeg / 60 | number: '1.0-0' }} min · {{ l.distanciaM / 1000 | number: '1.1-1' }} km por la ruta</span>
+          }
+        </div>
+      }
+      <h3>Paraderos ({{ sentido() === 'VUELTA' ? 'vuelta' : 'ida' }})</h3>
+      <ol class="paraderos">
+        @for (p of paraderos(); track p.paradero.id) {
+          <li>{{ p.paradero.nombre }}</li>
+        }
+      </ol>
+      <button class="secundario" (click)="elegir(null)">Ver todas las cercanas</button>
+    }
+
+    <p class="leyenda">Línea continua: ida · punteada: vuelta · ➤ dirección.<br>
+      🚌 micros en vivo (demostración simulada).</p>
+  </aside>
+</div>

@@ -1,73 +1,101 @@
 # Trafiqueishon – Rutas de Juliaca
 
-Seguimiento de micros de Juliaca con arquitectura de **microservicios**, cada uno con su propia base de datos.
-Objetivo del producto: que el pasajero sepa **si su micro va a pasar** y cuánto falta, en vez de esperar una que viene a media hora.
+Sistema para el pasajero de micros de Juliaca: **¿mi micro va a pasar y cuánto falta?** Muestra las 5 rutas más cercanas, el recorrido de ida y de vuelta, los paraderos y las micros en vivo con su tiempo de llegada, y avisa cuando no conviene esperar (no hay micros en camino o la próxima llega en más de 20 min).
+
+Arquitectura de **microservicios**: 4 servicios de negocio, cada uno con su propia base de datos y un motor distinto.
 
 ```
-Angular :4200 ──► ms-gateway-server :8080 ──► ms-rutas-service :8081/:8082 ──► PostgreSQL + PostGIS (ms_rutas)
-                       │  (lb://, CORS)  └──► ms-flota-service :8083 ──► MySQL (ms_flota)
-                       │                          └── OpenFeign + Circuit Breaker ──► ms-rutas-service
-         ms-eureka-server :8761 (registro)      ms-config-server :7070 (config desde GitHub)
+Angular :4200 ──► ms-gateway-server :8080 ──► ms-rutas-service      :8081/:8082 ──► PostgreSQL + PostGIS
+   (mapa +         (puerta única, CORS,   ├─► ms-flota-service      :8083 ──────► MySQL
+    CRUD)           lb:// por Eureka)     ├─► ms-seguimiento-service :8084 ──────► Redis
+                                          └─► ms-pasajeros-service  :8085 ──────► MongoDB
+   ms-config-server :7070 (configuración desde Git)    ms-eureka-server :8761 (registro)
+   Feign + Circuit Breaker + LoadBalancer:  flota → rutas   ·   seguimiento → rutas
 ```
 
-| Servicio | Puerto | Base de datos | Función |
+| Servicio | Puerto | Base de datos | Qué hace |
 |---|---|---|---|
-| `ms-config-server` | 7070 | repo Git `trafiqueishon-rutas-config` | Configuración centralizada |
+| `ms-config-server` | 7070 | repo `trafiqueishon-rutas-config` | Configuración centralizada |
 | `ms-eureka-server` | 8761 | – | Registro y descubrimiento |
 | `ms-gateway-server` | 8080 | – | Único punto de entrada, CORS, enrutamiento `lb://` |
-| `ms-rutas-service` | 8081 (+8082) | PostgreSQL + PostGIS | Rutas, paraderos (por coordenadas), trazados de **ida y vuelta**, rutas y paraderos cercanos |
-| `ms-flota-service` | 8083 | MySQL | Empresas, choferes, micros y asignaciones (normalizado); valida y consulta la ruta con Feign |
-| `ms-frontend` | 4200 | – | Angular 22: CRUD con interceptors |
+| `ms-rutas-service` | 8081 (+8082) | **PostgreSQL + PostGIS** | Rutas, paraderos (por coordenadas), trazados de **ida y vuelta**, rutas y paraderos cercanos |
+| `ms-flota-service` | 8083 | **MySQL** | Empresas, choferes, micros y asignaciones (normalizado); valida la ruta con Feign |
+| `ms-seguimiento-service` | 8084 | **Redis** | Posición en vivo (GEO), micros cercanas y **ETA sobre el trazado** |
+| `ms-pasajeros-service` | 8085 | **MongoDB** | Perfil anónimo (alias), favoritos e historial opcional con borrado a los 90 días |
+| `ms-frontend` | 4200 | – | Angular 22: mapa del pasajero + CRUD de administración con interceptors |
+
+Versiones: Java 17 · Spring Boot 4.1.2 · Spring Cloud 2025.1.4 · springdoc 3.2.0 · Angular 22 (Node ≥ 22.12).
 
 ## Modelo de datos
 ```
-ms-rutas-service (PostGIS)                 ms-flota-service (MySQL)
-  ruta ──< ruta_paradero >── paradero         empresa ──< chofer
-   │         (orden, sentido)  (punto 4326)    empresa ──< micro >── ruta_id  (id lógico, sin FK entre bases)
-   └──< trazado (LineString, IDA/VUELTA)       micro >──< chofer  vía asignacion(fecha, turno)
+ms-rutas-service (PostGIS)               ms-flota-service (MySQL)
+  ruta ──< ruta_paradero >── paradero      empresa ──< chofer
+   │      (orden, sentido)   (punto 4326)  empresa ──< micro ── ruta_id (id lógico, sin FK entre bases)
+   └──< trazado (LineString IDA/VUELTA)    micro >──< chofer  vía asignacion(fecha, turno)
+
+ms-seguimiento-service (Redis)           ms-pasajeros-service (MongoDB)
+  micro:{placa}      hash, expira solo     pasajero {alias, proveedor, sub, favoritos[], guardarHistorial}
+  activos:{ruta}:{s} zset de señales       viaje {pasajeroId, rutaId, paraderoId, fecha}  ← índice TTL 90 días
+  micros:geo         índice GEO
 ```
+
+## Cómo funciona el "¿va a pasar?"
+1. Cada micro envía su posición (`POST /seguimiento/posicion`); se guarda en Redis y **expira sola** si deja de transmitir (90 s).
+2. El ETA **proyecta la micro sobre el trazado** de su ruta y mide los metros de recorrido hasta el paradero (no en línea recta).
+3. Se **descartan** las micros que ya pasaron el paradero, las que van en otro sentido y las que el GPS ubica a más de 80 m de la ruta.
+4. Tiempo = distancia / velocidad reportada (o 18 km/h si está casi detenida). Si no hay micros en camino, lo dice; si la primera tarda más de 20 min, lo avisa.
+
+> **Demostración:** sin choferes reales, `ms-seguimiento-service` mueve 32 micros virtuales por los trazados (`SIMULACION=true`, activo por defecto). En producción: `SIMULACION=false`.
 
 ## API principal (todo por el Gateway :8080)
 | Método y ruta | Qué hace |
 |---|---|
-| `GET /ruta/cercanas?lat&lon&n=5&tolerancia=0.00005` | Las n rutas más cercanas con su distancia (m) y trazados IDA/VUELTA simplificados |
-| `GET /ruta/{id}/trazado?sentido=IDA\|VUELTA` · `PUT` | Trazado de un sentido como pares `[lat, lon]` |
-| `GET /ruta/{id}/paraderos?sentido=` · `PUT` | Paraderos ordenados de un sentido |
-| `GET /paradero/cercanos?lat&lon&radio=300` | Paraderos a menos de `radio` metros, del más cercano al más lejano |
-| `/ruta`, `/paradero` | CRUD |
-| `/empresa`, `/chofer`, `/micro`, `/asignacion` | CRUD de la flota (`GET /micro?rutaId=` filtra por ruta) |
+| `GET /ruta/cercanas?lat&lon&n=5` | Las n rutas más cercanas con distancia (m) y trazados IDA/VUELTA simplificados |
+| `GET /ruta/{id}/trazado?sentido=` · `/paraderos?sentido=` | Trazado y paraderos ordenados de un sentido |
+| `GET /paradero/cercanos?lat&lon&radio=300` | Paraderos cercanos |
+| `GET /seguimiento/eta?rutaId&sentido&lat&lon` | Cuánto falta para que llegue cada micro a ese paradero |
+| `GET /seguimiento/micros?rutaId&sentido` · `/micros/cercanas?lat&lon&radio` | Micros en vivo |
+| `POST /seguimiento/posicion` | El chofer envía su posición |
+| `/ruta`, `/paradero`, `/empresa`, `/chofer`, `/micro`, `/asignacion` | CRUD |
+| `POST /pasajero` · `/{id}/favoritos` · `/{id}/historial` · `/{id}/viajes` · `DELETE /{id}` | Perfil del pasajero |
 
-Reglas: la placa y el RUC son únicos; una asignación exige chofer y micro de la misma empresa; la micro valida su `rutaId` contra `ms-rutas-service` (404 → se rechaza; servicio caído → se acepta y se muestra "Servicio no disponible").
-Al arrancar con la base vacía, `ms-rutas-service` carga 8 líneas y 28 paraderos reales de Juliaca (la vuelta es el mismo camino en sentido contrario; se corrige con `PUT /ruta/{id}/trazado`).
+Reglas: placa y RUC únicos; una asignación exige chofer y micro de la misma empresa; la micro valida su `rutaId` contra `ms-rutas-service` (404 → se rechaza; servicio caído → se acepta y muestra "Servicio no disponible"). Al arrancar con la base vacía se cargan 8 líneas y 28 paraderos reales de Juliaca (la vuelta es el mismo camino al revés; se corrige con `PUT /ruta/{id}/trazado`).
 
-Versiones: Java 17 · Spring Boot 4.1.2 · Spring Cloud 2025.1.4 · springdoc 3.2.0 · Angular 22 (Node ≥ 22.12).
-
-## Ejecutar en local (sin Docker para los servicios)
-1. Bases de datos: PostgreSQL **con PostGIS** (`ms_rutas`) y MySQL (`ms_flota`) (usuario/clave de desarrollo `postgres`/`root` + `123456`).
-   Con Docker: `docker run -d -e POSTGRES_DB=ms_rutas -e POSTGRES_PASSWORD=123456 -p 5432:5432 postgis/postgis:16-3.4-alpine` y
-   `docker run -d -e MYSQL_DATABASE=ms_flota -e MYSQL_ROOT_PASSWORD=123456 -p 3306:3306 mysql:8.4`.
-2. Orden: config → eureka → rutas → flota → gateway (`mvn spring-boot:run` en cada carpeta).
-   El Config Server lee `https://github.com/Danielitosfera/trafiqueishon-rutas-config` (privado: `CONFIG_GIT_USER` y `CONFIG_GIT_TOKEN`).
-   Para probar sin GitHub: `CONFIG_GIT_URI=file:///ruta/a/trafiqueishon-rutas-config`.
-3. Segunda instancia de ms-rutas-service (LoadBalancer): `PORT=8082 mvn spring-boot:run`.
-4. Frontend: `cd ms-frontend && npm install && ng serve` → http://localhost:4200
-
-## Ejecutar todo con Docker Compose
+## Probarlo en local (una ventana por microservicio)
+Requisitos: JDK 17+, Maven, Docker y una terminal gráfica. Angular usa una copia temporal de Node 22 (no toca tu Node).
 ```bash
-cp .env.example .env      # edita las claves
-docker compose up -d --build
+./herramientas/1-bases.sh                        # PostGIS :5433 · MySQL :3307 · Redis :6380 · MongoDB :27018 (Docker)
+./herramientas/2-ventanas.sh --dos-instancias    # config → eureka → rutas(8081+8082) → flota → seguimiento → pasajeros → gateway → frontend
+./herramientas/3-parar.sh --bases                # apagar todo
 ```
-Variante sin GitHub: `docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build`.
+Espera ~2 minutos y abre: **http://localhost:4200** (mapa) · http://localhost:8761 (Eureka) · Swagger en `:8081 :8083 :8084 :8085` (`/doc/swagger-ui.html`).
+Sin GitHub, el Config Server lee la carpeta hermana `../trafiqueishon-rutas-config`. Para leer de GitHub: `CONFIG_GIT_URI`, `CONFIG_GIT_USER`, `CONFIG_GIT_TOKEN`.
 
-## Pruebas rápidas
+En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONFIG_GIT_URI=file:///ruta/trafiqueishon-rutas-config` y el puerto de su base (`DB_PORT=5433` rutas · `DB_PORT=3307` flota · `REDIS_PORT=6380` · `MONGO_PORT=27018`).
+
+### Qué mostrar
+- **LoadBalancer:** llama varias veces a `/ruta/1` y mira cómo se alternan las ventanas 8081 y 8082.
+- **Circuit Breaker:** cierra `ms-rutas-service` y consulta `/micro/1`: la ruta dice "Servicio no disponible"; al volver, se recupera.
+- **ETA:** en el mapa elige una ruta; mira "Próxima micro en N min" y cómo avanzan las 🚌.
+- **Privacidad:** `POST /viajes` no guarda nada hasta activar el historial; desactivarlo o borrar la cuenta elimina todo.
+
+## Pruebas automáticas
+`mvn test` en cada servicio: **30 tests** (reglas de flota, geometría y simplificación, proyección sobre el trazado, ETA, privacidad del pasajero). Las consultas espaciales de PostGIS y el frontend se verificaron manualmente (no tienen test automático).
+
+## Docker Compose y Azure
 ```bash
-G=localhost:8080; J='Content-Type: application/json'
-curl "$G/ruta/cercanas?lat=-15.4897&lon=-70.1195&n=5"          # 5 rutas cercanas al Terminal Terrestre
-curl "$G/paradero/cercanos?lat=-15.4897&lon=-70.1195&radio=400"
-curl -XPOST $G/empresa -H "$J" -d '{"nombre":"Empresa Los Andes","ruc":"20123456789"}'
-curl -XPOST $G/micro   -H "$J" -d '{"placa":"V2A-123","empresaId":1,"capacidad":30,"rutaId":3}'
-curl $G/micro/1      # trae la ruta vía Feign; con ms-rutas-service caído: "Servicio no disponible"
+cp .env.example .env && docker compose up -d --build     # toda la pila con un comando
 ```
-Tests: `mvn test` en cada servicio. Swagger: http://localhost:8081/doc/swagger-ui.html · http://localhost:8083/doc/swagger-ui.html
+Despliegue en Azure, costos y 10 000 usuarios simultáneos: ver **[AZURE.md](AZURE.md)**.
 
-Despliegue en Azure: ver [AZURE.md](AZURE.md).
+## Subir a GitHub
+```bash
+export GITHUB_USER=<usuario> GITHUB_TOKEN=<token personal con permiso repo>
+./herramientas/subir-a-github.sh      # crea 2 repos PRIVADOS y sube trafiqueishon-rutas y trafiqueishon-rutas-config
+```
+
+## Límites conocidos (honestos)
+- El login con Google **no está integrado**: `ms-pasajeros-service` guarda el `sub` que reciba, pero no verifica el token. En producción lo valida el Gateway.
+- Sin choferes reales, las posiciones son simuladas; el ETA con GPS real necesitará filtrar ruido.
+- La capacidad para 10 000 usuarios simultáneos **no se midió**; el diseño está en AZURE.md.
+- No hay pantallas de choferes ni asignaciones (solo API). Los trazados de vuelta son el camino de ida al revés.

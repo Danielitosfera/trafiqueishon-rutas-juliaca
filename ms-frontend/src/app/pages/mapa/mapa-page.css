@@ -1,0 +1,24 @@
+.mapa-layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; height: calc(100vh - 110px); min-height: 480px; }
+.mapa { border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15); min-height: 400px; }
+.panel { background: #fff; border-radius: 8px; padding: 14px 16px; overflow-y: auto; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.panel h3 { margin: 14px 0 8px; font-size: 15px; }
+.ayuda, .leyenda { font-size: 12px; color: #57606a; }
+.rutas, .paraderos { list-style: none; padding: 0; margin: 0; }
+.paraderos { list-style: decimal; padding-left: 20px; font-size: 13px; }
+.rutas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+.rutas li:hover { background: #f4f5f7; }
+.rutas li.activa { border-color: #2563eb; background: #eff6ff; }
+.rutas li div { display: grid; }
+.rutas small { color: #57606a; font-size: 12px; }
+.vacio { color: #57606a; cursor: default !important; }
+.sentidos { display: flex; gap: 6px; margin: 10px 0; }
+.sentidos button { flex: 1; padding: 6px 4px; font-size: 13px; }
+:host ::ng-deep .parada-num span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font: 600 12px system-ui; border: 2px solid #fff; box-shadow: 0 0 2px #0008; }
+:host ::ng-deep .flecha span { display: inline-block; font-size: 15px; line-height: 16px; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+@media (max-width: 800px) { .mapa-layout { grid-template-columns: 1fr; height: auto; } .mapa { height: 55vh; } }
+
+.eta { background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 8px 10px; margin: 8px 0; display: grid; gap: 3px; font-size: 13px; }
+.eta.sin { background: #fef2f2; border-color: #fca5a5; }
+.eta small { color: #57606a; }
+.eta .llegada { font-size: 12px; }
+:host ::ng-deep .micro-vivo span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-size: 15px; border: 2px solid #fff; box-shadow: 0 0 3px #0009; }

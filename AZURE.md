@@ -1,42 +1,39 @@
-# Despliegue en Azure (Azure for Students)
+# Despliegue en Azure (Azure for Students) y diseño para 10 000 usuarios
 
-## Opción recomendada: una VM con Docker Compose (la más simple y barata)
-Todo corre junto, igual que en local; consume poco crédito y es fácil de explicar en la defensa.
+## 1. Qué se despliega
+7 contenedores Java (config, eureka, gateway, rutas, flota, seguimiento, pasajeros), Angular (nginx) y 4 bases (PostGIS, MySQL, Redis, MongoDB).
+`docker-compose.yml` ya define todo. **Una B2s (4 GB) no alcanza**: 7 JVM + 4 bases piden ≥ 8 GB.
 
-1. **Crear la VM**: Ubuntu 24.04, tamaño `Standard_B2s` (2 vCPU / 4 GB; 8 contenedores Java necesitan ≥ 4 GB). Abrir los puertos **22**, **80** (frontend) y **8080** (Gateway) en el grupo de seguridad de red. Los demás puertos NO se exponen.
-2. Instalar Docker y el plugin Compose:
-   `curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER`
-3. Clonar el repo y crear `.env` con claves reales (nunca `123456`):
-   ```
-   DB_PASSWORD=...  CONFIG_PASSWORD=...
-   CONFIG_GIT_URI=https://github.com/Danielitosfera/trafiqueishon-rutas-config.git
-   CONFIG_GIT_USER=Danielitosfera  CONFIG_GIT_TOKEN=<token de solo lectura>
-   FRONTEND_URL=http://<IP-publica-de-la-VM>
-   ```
-4. El frontend se compila con la URL pública del Gateway:
-   `docker compose build --build-arg API_URL=http://<IP-publica>:8080 ms-frontend` (o usa un dominio con HTTPS).
-5. `docker compose up -d --build` → abrir `http://<IP-publica>`.
+## 2. Opción recomendada: una VM con Docker Compose
+1. VM Ubuntu 24.04, **D4s_v5 (4 vCPU / 16 GB)** o B4ms. IP pública **estática**. Abrir 22, 80 y 8080; el resto cerrado.
+2. `curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER`
+3. Clonar el repo, `cp .env.example .env` y poner **claves reales** (`DB_PASSWORD`, `CONFIG_PASSWORD`), el token de solo lectura del repo de configuración y `SIMULACION=false` en producción.
+4. Compilar el frontend con la URL pública del gateway: `docker compose build --build-arg API_URL=http://<IP>:8080 ms-frontend`.
+5. `docker compose up -d --build` → `http://<IP>`.
 
-## Opción "cloud-native": Azure Container Apps (más puntos de arquitectura)
+### Encendido de 5 pm a 10 pm (ahorro)
+Una VM **desasignada no cobra cómputo** (solo el disco). Apagado: *Auto-shutdown* de la VM a las 22:00. Encendido: Azure Automation o un Logic App a las 16:45 (la pila tarda 2–3 min y `restart: unless-stopped` la levanta sola). Con la IP estática no hay que recompilar el frontend.
+Orden de magnitud: 150 h/mes de una D4s_v5 ≈ USD 25–30 (siempre encendida, ≈ USD 140). Verifica precios vigentes en el portal.
+
+## 3. Diseño para 10 000 usuarios simultáneos (no medido)
+El CRUD es liviano; lo que pesa es el **tiempo real**. Cambios necesarios antes de esa carga:
+- **Ancho de banda:** hoy el mapa consulta cada 3 s por pasajero. Con 10 000 son ~3 300 consultas/s. Pasar a WebSocket con suscripción por ruta/zona, mensajes solo con lo que cambió y cada 3–5 s. Estimación: ~1 KB/s por pasajero (~10 MB/s en total); el tráfico saliente de Azure se cobra.
+- **Escalar el seguimiento:** varias instancias de `ms-seguimiento-service` (el estado ya vive en Redis, no en memoria) detrás del gateway.
+- **Caché:** rutas y trazados casi no cambian; caché en el navegador y en `ms-rutas-service`. El ETA ya cachea los trazados 10 min.
+- **Frontend estático** en Azure Static Web Apps (gratis, con CDN) en vez de la VM.
+- **Medir antes de afirmar:** repetir la prueba de carga (generador en otra máquina) con 2 000 y luego 10 000 conexiones. En local, con el generador compartiendo CPU, la pila resolvió ~250 consultas/s de extremo a extremo (3 saltos y 2 bases).
+
+## 4. Alternativa gestionada (Container Apps)
 | Pieza local | En Azure |
 |---|---|
-| PostgreSQL | Azure Database for PostgreSQL – Flexible Server (tier Burstable) |
-| MySQL | Azure Database for MySQL – Flexible Server (Burstable) |
-| 5 servicios Java + frontend | 1 Container App cada uno (imágenes en Azure Container Registry) |
-| `ms-config-server`, `ms-eureka-server` | Container Apps con ingress **interno** |
-| Gateway y frontend | Ingress **externo** (HTTPS automático) |
-| Claves | Secrets de Container Apps o Azure Key Vault |
+| PostGIS / MySQL | Azure Database for PostgreSQL (extensión PostGIS) / MySQL Flexible Server |
+| Redis | Azure Cache for Redis |
+| MongoDB | Azure Cosmos DB for MongoDB |
+| Servicios y frontend | Container Apps (config/eureka con ingress interno; gateway y frontend externos) |
+Más profesional, pero gasta bastante más del crédito de USD 100 y toma más tiempo. Úsala solo si la rúbrica pide servicios gestionados.
 
-Pasos: crear Resource Group → Container Registry (`az acr build`) → Container Apps Environment → las 2 bases → una Container App por servicio con las variables `CONFIG_HOST`, `EUREKA_HOST`, `DB_HOST`, `DB_PASSWORD`, `EUREKA_INSTANCE_HOST` (= nombre interno de la app).
-Los servicios se descubren por Eureka, igual que en local; ms-rutas-service con 2 réplicas (`min-replicas: 2`) demuestra el LoadBalancer.
-
-## Costos (orientativo, el crédito del paquete de estudiante es de USD 100)
-- VM B2s: ~USD 30–35/mes si queda encendida (apágala/desasígnala cuando no la uses).
-- Bases Flexible Server Burstable: ~USD 12–15/mes cada una (se pueden detener hasta 7 días).
-- Container Apps: tiene capa gratuita, pero 6 apps + 2 bases salen más caras que la VM.
-**Recomendación:** VM con Compose para entregar; Container Apps solo si la rúbrica pide servicios gestionados.
-
-## Seguridad mínima antes de publicar
-- Claves por variable de entorno/secretos; el repo de configuración queda **privado**.
-- No exponer 7070, 8761, 5432 ni 3306 a Internet.
-- HTTPS (dominio + Caddy o Container Apps) si hay GPS o datos reales.
+## 5. Seguridad mínima antes de publicar
+- Claves por variable de entorno o secretos; repo de configuración **privado**; nunca `123456` en producción.
+- No exponer 7070, 8761 ni los puertos de las bases.
+- HTTPS (dominio + Caddy) antes de usar GPS real o login.
+- `SIMULACION=false`. Integrar y validar el token de Google en el Gateway.
