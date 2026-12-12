@@ -12,7 +12,7 @@ x-servicio: &servicio
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgis/postgis:16-3.4-alpine
     environment:
       POSTGRES_DB: ms_rutas
       POSTGRES_PASSWORD: ${DB_PASSWORD:-123456}
@@ -22,7 +22,7 @@ services:
   mysql:
     image: mysql:8.4
     environment:
-      MYSQL_DATABASE: ms_micros
+      MYSQL_DATABASE: ms_flota
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
     volumes: [mysqldata:/var/lib/mysql]
     healthcheck: {test: ["CMD","mysqladmin","ping","-h","localhost","-p${DB_PASSWORD:-123456}"], interval: 5s, retries: 30}
@@ -53,14 +53,14 @@ services:
       EUREKA_INSTANCE_HOST: ms-rutas-service
     depends_on: [ms-eureka-server, postgres]
 
-  ms-micros-service:
+  ms-flota-service:
     <<: *servicio
-    build: ./ms-micros-service
+    build: ./ms-flota-service
     environment:
       <<: *env
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-123456}
-      EUREKA_INSTANCE_HOST: ms-micros-service
+      EUREKA_INSTANCE_HOST: ms-flota-service
     depends_on: [ms-eureka-server, mysql]
 
   ms-gateway-server:

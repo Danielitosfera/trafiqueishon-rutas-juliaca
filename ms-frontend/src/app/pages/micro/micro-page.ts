@@ -1,9 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Empresa } from '../../models/empresa';
+import { EstadoMicro, Micro } from '../../models/micro';
 import { Ruta } from '../../models/ruta';
-import { Micro } from '../../models/micro';
-import { RutaService } from '../../services/ruta.service';
+import { EmpresaService } from '../../services/empresa.service';
 import { MicroService } from '../../services/micro.service';
+import { RutaService } from '../../services/ruta.service';
 import { NotificacionService } from '../../services/notificacion.service';
 
 @Component({
@@ -13,27 +15,29 @@ import { NotificacionService } from '../../services/notificacion.service';
 })
 export class MicroPage implements OnInit {
   private readonly service = inject(MicroService);
+  private readonly empresaService = inject(EmpresaService);
   private readonly rutaService = inject(RutaService);
   private readonly notificacion = inject(NotificacionService);
   private readonly fb = inject(FormBuilder);
 
   readonly micros = signal<Micro[]>([]);
+  readonly empresas = signal<Empresa[]>([]);
   readonly rutas = signal<Ruta[]>([]);
+  readonly estados: EstadoMicro[] = ['OPERATIVO', 'MANTENIMIENTO', 'BAJA'];
   readonly editandoId = signal<number | null>(null);
 
   readonly form = this.fb.nonNullable.group({
-    placa: ['', [Validators.required, Validators.maxLength(10)]],
-    empresa: ['', [Validators.required, Validators.maxLength(100)]],
-    capacidad: [20, [Validators.required, Validators.min(1)]],
-    rutaId: [0, [Validators.required, Validators.min(1)]]
+    placa: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9-]{6,10}$/)]],
+    empresaId: [0, [Validators.required, Validators.min(1)]],
+    capacidad: [30, [Validators.required, Validators.min(1), Validators.max(120)]],
+    estado: ['OPERATIVO' as EstadoMicro, [Validators.required]],
+    rutaId: [0]   // 0 = sin ruta asignada
   });
 
   ngOnInit(): void {
     this.listar();
-    this.rutaService.listar().subscribe({
-      next: data => this.rutas.set(data),
-      error: () => this.rutas.set([])
-    });
+    this.empresaService.listar().subscribe({ next: d => this.empresas.set(d), error: () => this.empresas.set([]) });
+    this.rutaService.listar().subscribe({ next: d => this.rutas.set(d), error: () => this.rutas.set([]) });
   }
 
   listar(): void {
@@ -48,7 +52,8 @@ export class MicroPage implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    const micro: Micro = this.form.getRawValue();
+    const v = this.form.getRawValue();
+    const micro: Micro = { ...v, rutaId: v.rutaId || null };
     const id = this.editandoId();
     const peticion = id ? this.service.actualizar(id, micro) : this.service.guardar(micro);
 
@@ -62,21 +67,22 @@ export class MicroPage implements OnInit {
     });
   }
 
-  editar(micro: Micro): void {
-    this.editandoId.set(micro.id ?? null);
+  editar(m: Micro): void {
+    this.editandoId.set(m.id ?? null);
     this.form.setValue({
-      placa: micro.placa,
-      empresa: micro.empresa,
-      capacidad: micro.capacidad,
-      rutaId: micro.rutaId
+      placa: m.placa,
+      empresaId: m.empresaId,
+      capacidad: m.capacidad,
+      estado: m.estado,
+      rutaId: m.rutaId ?? 0
     });
   }
 
-  eliminar(micro: Micro): void {
-    if (!micro.id || !confirm(`¿Eliminar el micro "${micro.placa}"?`)) {
+  eliminar(m: Micro): void {
+    if (!m.id || !confirm(`¿Eliminar el micro "${m.placa}"?`)) {
       return;
     }
-    this.service.eliminar(micro.id).subscribe({
+    this.service.eliminar(m.id).subscribe({
       next: () => {
         this.notificacion.exito('Micro eliminado');
         this.listar();

@@ -18,7 +18,9 @@ export class RutaPage implements OnInit {
   readonly editandoId = signal<number | null>(null);
 
   readonly form = this.fb.nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(100)]]
+    codigo: ['', [Validators.required, Validators.maxLength(20)]],
+    nombre: ['', [Validators.required, Validators.maxLength(150)]],
+    color: ['#2563eb', [Validators.pattern(/^#[0-9a-fA-F]{6}$/)]]
   });
 
   ngOnInit(): void {
@@ -53,11 +55,11 @@ export class RutaPage implements OnInit {
 
   editar(ruta: Ruta): void {
     this.editandoId.set(ruta.id ?? null);
-    this.form.setValue({ nombre: ruta.nombre });
+    this.form.setValue({ codigo: ruta.codigo, nombre: ruta.nombre, color: ruta.color ?? '#2563eb' });
   }
 
   eliminar(ruta: Ruta): void {
-    if (!ruta.id || !confirm(`¿Eliminar la ruta "${ruta.nombre}"?`)) {
+    if (!ruta.id || !confirm(`¿Eliminar la ruta "${ruta.codigo}"? Se borran también su trazado y sus paraderos asignados.`)) {
       return;
     }
     this.service.eliminar(ruta.id).subscribe({
@@ -71,6 +73,6 @@ export class RutaPage implements OnInit {
 
   cancelar(): void {
     this.editandoId.set(null);
-    this.form.reset();
+    this.form.reset({ codigo: '', nombre: '', color: '#2563eb' });
   }
 }

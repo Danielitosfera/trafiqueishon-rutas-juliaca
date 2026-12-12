@@ -2,11 +2,19 @@
   <h2>{{ editandoId() ? 'Editar ruta' : 'Nueva ruta' }}</h2>
   <form [formGroup]="form" (ngSubmit)="guardar()" class="form">
     <label>
-      Nombre
-      <input formControlName="nombre" placeholder="Ej. Línea 4 Santa Rosa - Mercado">
+      Código
+      <input formControlName="codigo" placeholder="Ej. L4">
     </label>
-    @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
-      <small class="error">El nombre es obligatorio</small>
+    <label>
+      Nombre
+      <input formControlName="nombre" placeholder="Ej. Terminal Terrestre ⇄ Universidad Andina">
+    </label>
+    <label>
+      Color en el mapa
+      <input type="color" formControlName="color">
+    </label>
+    @if (form.touched && form.invalid) {
+      <small class="error">Complete el código y el nombre</small>
     }
     <div class="acciones">
       <button type="submit">{{ editandoId() ? 'Actualizar' : 'Guardar' }}</button>
@@ -21,12 +29,13 @@
   <h2>Rutas</h2>
   <table>
     <thead>
-      <tr><th>ID</th><th>Nombre</th><th></th></tr>
+      <tr><th>Color</th><th>Código</th><th>Nombre</th><th></th></tr>
     </thead>
     <tbody>
       @for (r of rutas(); track r.id) {
         <tr>
-          <td>{{ r.id }}</td>
+          <td><span class="muestra" [style.background]="r.color"></span></td>
+          <td>{{ r.codigo }}</td>
           <td>{{ r.nombre }}</td>
           <td class="acciones">
             <button class="secundario" (click)="editar(r)">Editar</button>
@@ -34,7 +43,7 @@
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="3">No hay rutas registradas</td></tr>
+        <tr><td colspan="4">No hay rutas registradas</td></tr>
       }
     </tbody>
   </table>

@@ -1,0 +1,51 @@
+<section class="card">
+  <h2>{{ editandoId() ? 'Editar empresa' : 'Nueva empresa' }}</h2>
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="form">
+    <label>
+      Nombre
+      <input formControlName="nombre" placeholder="Ej. Empresa Los Andes">
+    </label>
+    <label>
+      RUC (11 dígitos)
+      <input formControlName="ruc" maxlength="11" placeholder="20123456789">
+    </label>
+    <label>
+      Teléfono
+      <input formControlName="telefono">
+    </label>
+    @if (form.touched && form.invalid) {
+      <small class="error">Complete el nombre y un RUC de 11 dígitos</small>
+    }
+    <div class="acciones">
+      <button type="submit">{{ editandoId() ? 'Actualizar' : 'Guardar' }}</button>
+      @if (editandoId()) {
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      }
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Empresas</h2>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Nombre</th><th>RUC</th><th>Teléfono</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (e of empresas(); track e.id) {
+        <tr>
+          <td>{{ e.id }}</td>
+          <td>{{ e.nombre }}</td>
+          <td>{{ e.ruc }}</td>
+          <td>{{ e.telefono }}</td>
+          <td class="acciones">
+            <button class="secundario" (click)="editar(e)">Editar</button>
+            <button class="peligro" (click)="eliminar(e)">Eliminar</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5">No hay empresas registradas</td></tr>
+      }
+    </tbody>
+  </table>
+</section>

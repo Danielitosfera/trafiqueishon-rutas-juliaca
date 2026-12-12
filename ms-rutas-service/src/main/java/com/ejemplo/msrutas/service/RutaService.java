@@ -1,13 +1,22 @@
 package com.ejemplo.msrutas.service;
 
-import com.ejemplo.msrutas.entity.Ruta;
+import com.ejemplo.msrutas.dto.*;
+import com.ejemplo.msrutas.entity.Sentido;
 import java.util.List;
-import java.util.Optional;
 
 public interface RutaService {
-    List<Ruta> listar();
-    Optional<Ruta> buscarPorId(Integer id);
-    Ruta guardar(Ruta ruta);
-    Ruta actualizar(Integer id, Ruta ruta);
+    List<RutaDto> listar();
+    RutaDto buscar(Integer id);
+    RutaDto guardar(RutaDto dto);
+    RutaDto actualizar(Integer id, RutaDto dto);
     void eliminar(Integer id);
+
+    List<ParadaDeRutaDto> paraderos(Integer rutaId, Sentido sentido);
+    void asignarParaderos(Integer rutaId, AsignarParaderosRequest req);
+
+    TrazadoDto trazado(Integer rutaId, Sentido sentido, double tolerancia);
+    void guardarTrazado(Integer rutaId, TrazadoDto dto);
+
+    /** Las {@code n} rutas mas cercanas al punto, con sus trazados simplificados. */
+    List<RutaCercanaDto> cercanas(double lat, double lon, int n, double tolerancia);
 }
