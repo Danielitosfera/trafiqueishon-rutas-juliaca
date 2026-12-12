@@ -6,5 +6,5 @@ export interface Micro {
   empresa: string;
   capacidad: number;
   rutaId: number;
-  ruta?: Ruta; // llega desde ms-catalogo-service por Feign
+  ruta?: Ruta; // llega desde ms-rutas-service por Feign
 }

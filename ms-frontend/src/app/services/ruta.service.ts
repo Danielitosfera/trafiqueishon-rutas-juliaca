@@ -7,7 +7,7 @@ import { Ruta } from '../models/ruta';
 @Injectable({ providedIn: 'root' })
 export class RutaService {
   private readonly http = inject(HttpClient);
-  private readonly url = `${environment.apiUrl}/categoria`;
+  private readonly url = `${environment.apiUrl}/ruta`;
 
   listar(): Observable<Ruta[]> {
     return this.http.get<Ruta[]>(this.url);

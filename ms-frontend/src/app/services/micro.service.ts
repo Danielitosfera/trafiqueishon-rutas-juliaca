@@ -7,7 +7,7 @@ import { Micro } from '../models/micro';
 @Injectable({ providedIn: 'root' })
 export class MicroService {
   private readonly http = inject(HttpClient);
-  private readonly url = `${environment.apiUrl}/producto`;
+  private readonly url = `${environment.apiUrl}/micro`;
 
   listar(): Observable<Micro[]> {
     return this.http.get<Micro[]>(this.url);

@@ -14,7 +14,7 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ms_catalogo
+      POSTGRES_DB: ms_rutas
       POSTGRES_PASSWORD: ${DB_PASSWORD:-123456}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: {test: ["CMD-SHELL","pg_isready -U postgres"], interval: 5s, retries: 20}
@@ -22,7 +22,7 @@ services:
   mysql:
     image: mysql:8.4
     environment:
-      MYSQL_DATABASE: ms_producto
+      MYSQL_DATABASE: ms_micros
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
     volumes: [mysqldata:/var/lib/mysql]
     healthcheck: {test: ["CMD","mysqladmin","ping","-h","localhost","-p${DB_PASSWORD:-123456}"], interval: 5s, retries: 30}
@@ -43,24 +43,24 @@ services:
     depends_on: [ms-config-server]
     ports: ["8761:8761"]
 
-  ms-catalogo-service:
+  ms-rutas-service:
     <<: *servicio
-    build: ./ms-catalogo-service
+    build: ./ms-rutas-service
     environment:
       <<: *env
       DB_HOST: postgres
       DB_PASSWORD: ${DB_PASSWORD:-123456}
-      EUREKA_INSTANCE_HOST: ms-catalogo-service
+      EUREKA_INSTANCE_HOST: ms-rutas-service
     depends_on: [ms-eureka-server, postgres]
 
-  ms-producto-service:
+  ms-micros-service:
     <<: *servicio
-    build: ./ms-producto-service
+    build: ./ms-micros-service
     environment:
       <<: *env
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-123456}
-      EUREKA_INSTANCE_HOST: ms-producto-service
+      EUREKA_INSTANCE_HOST: ms-micros-service
     depends_on: [ms-eureka-server, mysql]
 
   ms-gateway-server:

@@ -1,7 +1,0 @@
-spring:
-  application:
-    name: ms-producto-service
-  profiles:
-    active: development
-  config:
-    import: optional:configserver:http://${CONFIG_USER:root}:${CONFIG_PASSWORD:123456}@${CONFIG_HOST:localhost}:7070

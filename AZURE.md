@@ -28,7 +28,7 @@ Todo corre junto, igual que en local; consume poco crédito y es fácil de expli
 | Claves | Secrets de Container Apps o Azure Key Vault |
 
 Pasos: crear Resource Group → Container Registry (`az acr build`) → Container Apps Environment → las 2 bases → una Container App por servicio con las variables `CONFIG_HOST`, `EUREKA_HOST`, `DB_HOST`, `DB_PASSWORD`, `EUREKA_INSTANCE_HOST` (= nombre interno de la app).
-Los servicios se descubren por Eureka, igual que en local; el catálogo con 2 réplicas (`min-replicas: 2`) demuestra el LoadBalancer.
+Los servicios se descubren por Eureka, igual que en local; ms-rutas-service con 2 réplicas (`min-replicas: 2`) demuestra el LoadBalancer.
 
 ## Costos (orientativo, el crédito del paquete de estudiante es de USD 100)
 - VM B2s: ~USD 30–35/mes si queda encendida (apágala/desasígnala cuando no la uses).
