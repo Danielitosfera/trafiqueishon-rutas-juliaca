@@ -99,6 +99,12 @@ public class FlotaServiceImpl implements FlotaService {
     }
 
     @Override
+    public java.util.Map<String, com.ejemplo.msflota.dto.Responses.Apariencia> apariencias() {
+        return micros.findAll().stream().collect(java.util.stream.Collectors.toMap(
+                Micro::getPlaca, Apariencia::de, (a, b) -> a));
+    }
+
+    @Override
     public MicroResponse micro(Integer id) {
         return conRuta(buscarMicro(id));
     }
@@ -200,6 +206,12 @@ public class FlotaServiceImpl implements FlotaService {
         m.setCapacidad(r.capacidad());
         m.setEstado(r.estado() == null ? EstadoMicro.OPERATIVO : r.estado());
         m.setRutaId(r.rutaId());
+        m.setTipo(r.tipo() == null ? TipoVehiculo.BUS : r.tipo());
+        m.setPintura(r.pintura() == null ? Pintura.COMPLETO : r.pintura());
+        m.setColorCarroceria(r.colorCarroceria());
+        m.setColorFranja(r.colorFranja());
+        m.setCartel(r.cartel() == null || r.cartel().isBlank() ? null : r.cartel().trim().toUpperCase());
+        m.setNumeroLinea(r.numeroLinea() == null || r.numeroLinea().isBlank() ? null : r.numeroLinea().trim().toUpperCase());
         return m;
     }
 }

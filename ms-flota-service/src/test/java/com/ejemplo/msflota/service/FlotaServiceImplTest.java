@@ -118,4 +118,45 @@ class FlotaServiceImplTest {
         assertThat(caido.getNombre()).isEqualTo(RutaFeignFallbackFactory.NO_DISPONIBLE);
         assertThat(caido.getId()).isEqualTo(5);
     }
+
+    @Test
+    void guardaLaAparienciaYNormalizaElCartel() {
+        when(micros.existsByPlaca(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
+        when(empresas.findById(1)).thenReturn(Optional.of(empresa(1)));
+        when(micros.save(any(Micro.class))).thenAnswer(i -> i.getArgument(0));
+
+        var r = service.guardarMicro(new MicroRequest("cus-001", 1, 28, null, null,
+                TipoVehiculo.CUSTER, Pintura.DOS_TONOS, "#1d3557", "#f1c40f", "  cercado ", "l3"));
+
+        assertThat(r.apariencia().tipo()).isEqualTo(TipoVehiculo.CUSTER);
+        assertThat(r.apariencia().pintura()).isEqualTo(Pintura.DOS_TONOS);
+        assertThat(r.apariencia().cartel()).isEqualTo("CERCADO");
+        assertThat(r.apariencia().numeroLinea()).isEqualTo("L3");
+        assertThat(r.apariencia().colorCarroceria()).isEqualTo("#1d3557");
+    }
+
+    @Test
+    void sinAparienciaSeDibujaComoBusDeUnSoloColor() {
+        when(micros.existsByPlaca("V2A-123")).thenReturn(false);
+        when(empresas.findById(1)).thenReturn(Optional.of(empresa(1)));
+        when(micros.save(any(Micro.class))).thenAnswer(i -> i.getArgument(0));
+
+        var r = service.guardarMicro(new MicroRequest("V2A-123", 1, 30, null, null));
+
+        assertThat(r.apariencia().tipo()).isEqualTo(TipoVehiculo.BUS);
+        assertThat(r.apariencia().pintura()).isEqualTo(Pintura.COMPLETO);
+        assertThat(r.apariencia().colorCarroceria()).isNull();
+    }
+
+    @Test
+    void aparienciasSeIndexaPorPlaca() {
+        Micro m = new Micro();
+        m.setPlaca("SIM-L1I1");
+        m.setEmpresa(empresa(1));
+        m.setTipo(TipoVehiculo.COMBI);
+        when(micros.findAll()).thenReturn(java.util.List.of(m));
+
+        assertThat(service.apariencias()).containsOnlyKeys("SIM-L1I1");
+        assertThat(service.apariencias().get("SIM-L1I1").tipo()).isEqualTo(TipoVehiculo.COMBI);
+    }
 }

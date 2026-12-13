@@ -17,10 +17,20 @@ public final class Responses {
 
     /** {@code ruta} se completa con ms-rutas-service (Feign); si ese servicio cae, trae el fallback. */
     public record MicroResponse(Integer id, String placa, Integer empresaId, String empresa, int capacidad,
-                                EstadoMicro estado, Integer rutaId, RutaDto ruta) {
+                                EstadoMicro estado, Integer rutaId, RutaDto ruta, Apariencia apariencia) {
         public static MicroResponse de(Micro m, RutaDto ruta) {
             return new MicroResponse(m.getId(), m.getPlaca(), m.getEmpresa().getId(), m.getEmpresa().getNombre(),
-                    m.getCapacidad(), m.getEstado(), m.getRutaId(), ruta);
+                    m.getCapacidad(), m.getEstado(), m.getRutaId(), ruta, Apariencia.de(m));
+        }
+    }
+
+    /** Como se ve la micro en el mapa. Nunca es nulo: lo que no se configuro llega con su valor por defecto. */
+    public record Apariencia(TipoVehiculo tipo, Pintura pintura, String colorCarroceria, String colorFranja,
+                             String cartel, String numeroLinea) {
+        public static Apariencia de(Micro m) {
+            return new Apariencia(m.getTipo() == null ? TipoVehiculo.BUS : m.getTipo(),
+                    m.getPintura() == null ? Pintura.COMPLETO : m.getPintura(),
+                    m.getColorCarroceria(), m.getColorFranja(), m.getCartel(), m.getNumeroLinea());
         }
     }
 

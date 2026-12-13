@@ -1,33 +1,83 @@
-.mapa-layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; height: calc(100vh - 110px); min-height: 480px; }
-.mapa { border-radius: 8px; border: 1px solid #313244; min-height: 400px; background: #181825; }
-.panel { background: #1e1e2e; color: #cdd6f4; border: 1px solid #313244; border-radius: 8px; padding: 14px 16px; overflow-y: auto; }
-.panel h3 { margin: 14px 0 8px; font-size: 15px; }
-.ayuda, .leyenda { font-size: 12px; color: #9399b2; }
-.rutas, .paraderos { list-style: none; padding: 0; margin: 0; }
-.paraderos { list-style: decimal; padding-left: 20px; font-size: 13px; }
-.rutas li { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
-.rutas li:hover { background: #313244; }
-.rutas li.activa { border-color: #89b4fa; background: #262637; }
-.rutas li div { display: grid; }
-.rutas small { color: #9399b2; font-size: 12px; }
-.vacio { color: #9399b2; cursor: default !important; }
-.sentidos { display: flex; gap: 6px; margin: 10px 0; }
-.sentidos button { flex: 1; padding: 6px 4px; font-size: 13px; }
-:host ::ng-deep .parada-num span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #10111a; font: 700 12px system-ui; border: 2px solid #10111a; box-shadow: 0 0 0 1.5px #cdd6f4; }
+.mapa-layout { display: grid; grid-template-columns: 1fr 380px; height: calc(100vh - 58px); min-height: 520px; }
+.mapa-caja { position: relative; min-height: 0; }
+.mapa { position: absolute; inset: 0; background: var(--mapa-fondo); }
+
+/* ---------- Panel ---------- */
+.panel { background: var(--superficie); color: var(--texto); border-left: 1px solid var(--borde); padding: 18px 18px 24px; overflow-y: auto; }
+.panel-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.panel h1 { font-size: 19px; margin: 0 0 4px; }
+.ayuda { margin: 0; font-size: 13px; color: var(--suave); }
+.ubicacion { white-space: nowrap; font-size: 13px; padding: 8px 11px; }
+.titulo-seccion { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 16px 0 8px; font-weight: 700; }
+.titulo-seccion small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+.rutas { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.rutas li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  background: var(--superficie-2); border: 1px solid var(--borde); transition: transform .12s, border-color .12s; }
+.rutas li:hover, .rutas li:focus-visible { border-color: var(--acento); transform: translateX(2px); outline: none; }
+.rutas .datos { display: grid; flex: 1; min-width: 0; }
+.rutas strong { font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rutas small { color: var(--suave); font-size: 12px; }
+.flecha-ir { color: var(--suave); font-size: 22px; line-height: 1; }
+.vacio { color: var(--suave); cursor: default !important; justify-content: center; }
+.insignia { display: inline-grid; place-items: center; min-width: 40px; height: 30px; padding: 0 8px; border-radius: 8px; font-weight: 800;
+  font-size: 14px; color: #10111a; border: 2px solid #10111a33; flex: none; }
+
+.ruta-elegida { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ruta-elegida strong { flex: 1; font-size: 14px; line-height: 1.25; }
+.volver { padding: 6px 10px; font-size: 13px; }
+.segmentos { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 10px; padding: 3px; gap: 3px; margin-bottom: 12px; }
+.segmentos button { background: transparent; color: var(--suave); font-weight: 600; padding: 7px 4px; font-size: 13px; }
+.segmentos button.activo { background: var(--acento); color: var(--sobre-acento); }
+
+/* ---------- Tiempo de llegada ---------- */
+.eta { border: 1px solid var(--ok); background: var(--ok-fondo); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; display: grid; gap: 6px; }
+.eta.sin { border-color: var(--peligro); background: var(--peligro-fondo); }
+.eta-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eta-cab small { color: var(--suave); font-size: 12px; text-align: right; }
+.eta-grande { display: flex; align-items: baseline; gap: 6px; }
+.eta-grande b { font-size: 44px; line-height: 1; letter-spacing: -.03em; color: var(--ok); }
+.eta-grande span { font-size: 16px; font-weight: 700; color: var(--ok); }
+.eta-grande em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--suave); }
+.eta-otra { font-size: 13px; color: var(--suave); }
+.eta-mensaje { margin: 0; font-size: 13px; }
+.eta.sin .eta-mensaje { font-weight: 600; color: var(--peligro); }
+
+/* ---------- Paraderos ---------- */
+.paraderos { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; position: relative; }
+.paraderos li { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 5px 0; }
+.paraderos .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #10111a; font-weight: 800; font-size: 11px; flex: none; }
+.nota { font-size: 12px; color: var(--suave); margin: 18px 0 0; }
+
+/* ---------- Leyenda flotante sobre el mapa ---------- */
+.leyenda-flotante { position: absolute; left: 12px; bottom: 26px; z-index: 500; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  background: color-mix(in srgb, var(--superficie) 88%, transparent); border: 1px solid var(--borde); border-radius: 10px; padding: 7px 12px;
+  font-size: 12px; color: var(--texto); backdrop-filter: blur(6px); box-shadow: var(--sombra); max-width: calc(100% - 24px); }
+.leyenda-flotante span { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-flotante .trazo { width: 22px; height: 0; border-top: 4px solid var(--acento); border-radius: 2px; }
+.leyenda-flotante .trazo.punteado { border-top-style: dashed; border-top-width: 3px; }
+.leyenda-flotante .punto { width: 11px; height: 11px; border-radius: 50%; background: var(--acento); border: 2px solid var(--fondo); }
+.leyenda-flotante .parada { width: 11px; height: 11px; border-radius: 50%; background: var(--texto); border: 2px solid var(--fondo); }
+.sin-senal { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 500; background: var(--peligro-fondo); color: var(--peligro);
+  border: 1px solid var(--peligro); border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 600; }
+
+/* ---------- Elementos dentro del mapa (Leaflet) ---------- */
+:host ::ng-deep .parada-num span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #10111a; font: 800 11px system-ui; border: 2px solid #10111a; box-shadow: 0 0 0 1.5px #cdd6f4; }
 :host ::ng-deep .flecha span { display: inline-block; font-size: 15px; line-height: 16px; text-shadow: 0 0 2px #10111a, 0 0 3px #10111a, 0 0 3px #10111a; }
-@media (max-width: 800px) { .mapa-layout { grid-template-columns: 1fr; height: auto; } .mapa { height: 55vh; } }
+:host ::ng-deep .micro-vivo { background: none; border: 0; }
+:host ::ng-deep .micro-vivo .carro { position: relative; width: 100%; height: 100%; display: grid; place-items: center; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .55)); }
+:host ::ng-deep .micro-vivo .giro { transition: transform .6s ease; }
+:host ::ng-deep .micro-vivo .num { position: absolute; right: -3px; bottom: -2px; font: 800 10px/1 system-ui; padding: 2px 4px; border-radius: 6px; border: 1.5px solid #10111a; }
+:host ::ng-deep .leaflet-container { font: inherit; background: var(--mapa-fondo); }
+:host ::ng-deep .leaflet-control-attribution { background: color-mix(in srgb, var(--superficie) 80%, transparent); color: var(--suave); font-size: 10px; }
+:host ::ng-deep .leaflet-control-attribution a { color: var(--suave); }
+:host ::ng-deep .leaflet-bar a { background: var(--superficie); color: var(--texto); border-color: var(--borde); }
+:host ::ng-deep .leaflet-bar a:hover { background: var(--superficie-2); }
+:host ::ng-deep .leaflet-tooltip { background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); box-shadow: var(--sombra); border-radius: 8px; font-weight: 600; }
+:host ::ng-deep .leaflet-tooltip-top:before { border-top-color: var(--borde); }
 
-.eta { background: #1f2b26; border: 1px solid #40a02b; border-radius: 6px; padding: 8px 10px; margin: 8px 0; display: grid; gap: 3px; font-size: 13px; }
-.eta.sin { background: #2d1f26; border-color: #f38ba8; }
-.eta small { color: #9399b2; }
-.eta .llegada { font-size: 12px; }
-:host ::ng-deep .micro-vivo span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-size: 15px; border: 2px solid #10111a; box-shadow: 0 0 0 1.5px #cdd6f4, 0 0 8px #0009; color: #10111a; }
-
-:host ::ng-deep .leaflet-container { font: inherit; }
-:host ::ng-deep .leaflet-control-attribution { background: #181825cc; color: #7f849c; }
-:host ::ng-deep .leaflet-control-attribution a { color: #9399b2; }
-:host ::ng-deep .leaflet-control-zoom a { background: #1e1e2e; color: #cdd6f4; border-color: #313244; }
-:host ::ng-deep .leaflet-tooltip { background: #1e1e2e; color: #cdd6f4; border: 1px solid #45475a; box-shadow: none; }
-:host ::ng-deep .leaflet-tooltip-top:before { border-top-color: #45475a; }
-.panel button { background: #89b4fa; color: #10111a; font-weight: 600; }
-.panel button.secundario { background: #313244; color: #cdd6f4; }
+@media (max-width: 860px) {
+  .mapa-layout { grid-template-columns: 1fr; grid-template-rows: 58vh auto; height: auto; }
+  .panel { border-left: 0; border-top: 1px solid var(--borde); border-radius: 18px 18px 0 0; margin-top: -14px; position: relative; z-index: 600; }
+  .leyenda-flotante { bottom: 30px; }
+}

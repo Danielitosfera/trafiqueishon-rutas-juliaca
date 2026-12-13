@@ -79,11 +79,17 @@ En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONF
 - **ETA:** en el mapa elige una ruta; mira "Próxima micro en N min" y cómo avanzan las 🚌.
 - **Privacidad:** `POST /viajes` no guarda nada hasta activar el historial; desactivarlo o borrar la cuenta elimina todo.
 
+## Personalizar las micros
+En **Micros** cada unidad se configura con vista previa en vivo (lateral, frontal y cómo se ve en el mapa): tipo (**bus, custer o combi**), pintura (**color completo, con franja o dos tonos**), colores, **cartel** del parabrisas y **número de línea** (por defecto, el código de la ruta). Se guarda en MySQL (`ms-flota-service`) y el mapa la une por placa con `GET /micro/apariencias` (una sola consulta liviana, cacheada 30 s). Las micros virtuales de la demo se registran con 3 empresas de ejemplo (`SIMULACION=true`).
+
+## Modo claro y oscuro
+Botón en la barra superior (☀️/🌙); se recuerda en el navegador. El mapa, el panel y los formularios usan las mismas variables de color.
+
 ## Mapa de calles propio
-El mapa no usa servidores de mosaicos de terceros: dibuja las calles de Juliaca desde `ms-frontend/public/mapas/juliaca-calles.geojson` (5 340 calles recortadas de los datos de OpenStreetMap que ya tenía TrafiTrack). Los datos son ODbL, que permite uso comercial **con atribución** (ya aparece en el mapa). Se descarga una vez (~250 KB comprimido).
+El mapa no usa servidores de mosaicos de terceros: dibuja las calles de Juliaca desde `ms-frontend/public/mapas/juliaca-calles.geojson` (5 340 calles recortadas de los datos de OpenStreetMap que ya tenía TrafiTrack). Los datos son ODbL, que permite uso comercial **con atribución** (ya aparece en el mapa). Se descarga una vez (~250 KB comprimido). El zoom está limitado (12–18) y el desplazamiento a la zona de Juliaca; las calles menores solo se dibujan al acercarse, para que sea liviano en celulares.
 
 ## Pruebas automáticas
-`mvn test` en cada servicio: **30 tests** (reglas de flota, geometría y simplificación, proyección sobre el trazado, ETA, privacidad del pasajero). Las consultas espaciales de PostGIS y el frontend se verificaron manualmente (no tienen test automático).
+`mvn test` en cada servicio: **33 tests** (reglas de flota, geometría y simplificación, proyección sobre el trazado, ETA, privacidad del pasajero). Las consultas espaciales de PostGIS y el frontend se verificaron manualmente (no tienen test automático).
 
 ## Docker Compose y Azure
 Requiere el plugin `docker compose` (v2). Probado con Compose 5.8: las 8 imágenes se construyen, los 12 contenedores quedan estables y pasan las mismas pruebas que en local (ETA, Feign, Circuit Breaker, CORS).

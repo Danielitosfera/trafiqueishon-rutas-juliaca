@@ -21,6 +21,8 @@ public interface FlotaService {
 
     List<MicroResponse> micros(Integer empresaId, Integer rutaId);
     MicroResponse micro(Integer id);
+    /** Apariencia de todas las micros por placa (para el mapa); liviano y cacheable. */
+    java.util.Map<String, com.ejemplo.msflota.dto.Responses.Apariencia> apariencias();
     MicroResponse guardarMicro(MicroRequest r);
     MicroResponse actualizarMicro(Integer id, MicroRequest r);
     void eliminarMicro(Integer id);

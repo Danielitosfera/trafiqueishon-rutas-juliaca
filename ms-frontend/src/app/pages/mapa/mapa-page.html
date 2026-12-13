@@ -1,54 +1,85 @@
 <div class="mapa-layout">
-  <div id="mapa" class="mapa"></div>
+  <div class="mapa-caja">
+    <div id="mapa" class="mapa"></div>
+
+    <div class="leyenda-flotante" aria-label="Leyenda del mapa">
+      <span><i class="trazo"></i> Ida</span>
+      <span><i class="trazo punteado"></i> Vuelta</span>
+      <span><i class="punto"></i> Tu punto</span>
+      <span><i class="parada"></i> Paradero</span>
+    </div>
+    @if (sinSenal()) { <div class="sin-senal">Sin señal del seguimiento en vivo</div> }
+  </div>
 
   <aside class="panel">
-    <div class="acciones">
-      <button (click)="miUbicacion()">📍 Mi ubicación</button>
-    </div>
-    <p class="ayuda">Toca el mapa para elegir dónde estás. Se muestran las 5 rutas más cercanas.</p>
-
-    @if (sinSenal()) { <p class="error">Sin conexión con el seguimiento en vivo</p> }
-    <h3>Rutas cercanas @if (buscando()) { <small>buscando…</small> }</h3>
-    <ul class="rutas">
-      @for (c of cercanas(); track c.ruta.id) {
-        <li [class.activa]="seleccionada() === c.ruta.id" (click)="elegir(c.ruta.id!)">
-          <span class="muestra" [style.background]="claro(c.ruta.color)"></span>
-          <div>
-            <strong>{{ c.ruta.codigo }}</strong>
-            <small>{{ c.ruta.nombre }}</small>
-            <small>a {{ c.distanciaM | number: '1.0-0' }} m de ti</small>
-          </div>
-        </li>
-      } @empty {
-        @if (!buscando()) { <li class="vacio">No hay rutas cercanas</li> }
-      }
-    </ul>
-
-    @if (seleccionada() !== null) {
-      <div class="sentidos">
-        <button [class.secundario]="sentido() !== 'AMBAS'" (click)="cambiarSentido('AMBAS')">Ida y vuelta</button>
-        <button [class.secundario]="sentido() !== 'IDA'" (click)="cambiarSentido('IDA')">Ida</button>
-        <button [class.secundario]="sentido() !== 'VUELTA'" (click)="cambiarSentido('VUELTA')">Vuelta</button>
+    <header class="panel-cab">
+      <div>
+        <h1>¿Mi micro va a pasar?</h1>
+        <p class="ayuda">Toca el mapa donde estás y mira las 5 rutas más cercanas.</p>
       </div>
-      @for (e of etas(); track e.sentido) {
-        <div class="eta" [class.sin]="e.eta.llegadas.length === 0">
-          <strong>{{ e.sentido === 'IDA' ? 'Ida' : 'Vuelta' }}: {{ e.eta.mensaje }}</strong>
-          <small>Tu paradero: {{ e.parada }} ({{ e.metros | number: '1.0-0' }} m)</small>
-          @for (l of e.eta.llegadas; track l.placa) {
-            <span class="llegada">🚌 {{ l.placa }} · {{ l.llegaEnSeg / 60 | number: '1.0-0' }} min · {{ l.distanciaM / 1000 | number: '1.1-1' }} km por la ruta</span>
-          }
-        </div>
+      <button class="ubicacion" (click)="miUbicacion()" title="Usar mi ubicación">📍 Mi ubicación</button>
+    </header>
+
+    @if (seleccionada() === null) {
+      <h2 class="titulo-seccion">Rutas cercanas @if (buscando()) { <small>buscando…</small> }</h2>
+      <ul class="rutas">
+        @for (c of cercanas(); track c.ruta.id) {
+          <li (click)="elegir(c.ruta.id!)" tabindex="0" (keydown.enter)="elegir(c.ruta.id!)">
+            <span class="insignia" [style.background]="claro(c.ruta.color)">{{ c.ruta.codigo }}</span>
+            <div class="datos">
+              <strong>{{ c.ruta.nombre }}</strong>
+              <small>a {{ c.distanciaM | number: '1.0-0' }} m de ti</small>
+            </div>
+            <span class="flecha-ir" aria-hidden="true">›</span>
+          </li>
+        } @empty {
+          @if (!buscando()) { <li class="vacio">No hay rutas cercanas a este punto</li> }
+        }
+      </ul>
+    } @else {
+      @for (c of cercanas(); track c.ruta.id) {
+        @if (c.ruta.id === seleccionada()) {
+          <div class="ruta-elegida">
+            <button class="volver secundario" (click)="elegir(null)">‹ Todas</button>
+            <span class="insignia" [style.background]="claro(c.ruta.color)">{{ c.ruta.codigo }}</span>
+            <strong>{{ c.ruta.nombre }}</strong>
+          </div>
+        }
       }
-      <h3>Paraderos ({{ sentido() === 'VUELTA' ? 'vuelta' : 'ida' }})</h3>
+
+      <div class="segmentos" role="group" aria-label="Sentido">
+        <button [class.activo]="sentido() === 'AMBAS'" (click)="cambiarSentido('AMBAS')">Ida y vuelta</button>
+        <button [class.activo]="sentido() === 'IDA'" (click)="cambiarSentido('IDA')">Ida</button>
+        <button [class.activo]="sentido() === 'VUELTA'" (click)="cambiarSentido('VUELTA')">Vuelta</button>
+      </div>
+
+      @for (e of etas(); track e.sentido) {
+        <section class="eta" [class.sin]="e.eta.llegadas.length === 0">
+          <div class="eta-cab">
+            <span class="chip">{{ e.sentido === 'IDA' ? 'Ida' : 'Vuelta' }}</span>
+            <small>Tu paradero: {{ e.parada }} · {{ e.metros | number: '1.0-0' }} m</small>
+          </div>
+          @if (e.eta.llegadas.length > 0) {
+            <div class="eta-grande">
+              <b>{{ minutos(e.eta.llegadas[0].llegaEnSeg) }}</b><span>min</span>
+              <em>llega la {{ e.eta.llegadas[0].placa }}</em>
+            </div>
+            @for (l of e.eta.llegadas.slice(1, 3); track l.placa) {
+              <div class="eta-otra">Luego: {{ l.placa }} en {{ minutos(l.llegaEnSeg) }} min</div>
+            }
+          }
+          <p class="eta-mensaje">{{ e.eta.mensaje }}</p>
+        </section>
+      }
+
+      <h2 class="titulo-seccion">Paraderos ({{ sentido() === 'VUELTA' ? 'vuelta' : 'ida' }})</h2>
       <ol class="paraderos">
         @for (p of paraderos(); track p.paradero.id) {
-          <li>{{ p.paradero.nombre }}</li>
+          <li><span class="num" [style.background]="claro(rutaColor())">{{ p.orden }}</span>{{ p.paradero.nombre }}</li>
         }
       </ol>
-      <button class="secundario" (click)="elegir(null)">Ver todas las cercanas</button>
     }
 
-    <p class="leyenda">Línea continua: ida · punteada: vuelta · ➤ dirección.<br>
-      🚌 micros en vivo (demostración simulada).</p>
+    <p class="nota">🚌 Las micros que ves son una simulación de demostración.</p>
   </aside>
 </div>

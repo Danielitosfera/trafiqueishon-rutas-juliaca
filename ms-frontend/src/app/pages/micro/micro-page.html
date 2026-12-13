@@ -1,78 +1,137 @@
 <section class="card">
-  <h2>{{ editandoId() ? 'Editar micro' : 'Nuevo micro' }}</h2>
-  <form [formGroup]="form" (ngSubmit)="guardar()" class="form">
-    <label>
-      Placa
-      <input formControlName="placa" placeholder="Ej. V2A-123">
-    </label>
-    <label>
-      Empresa
-      <select formControlName="empresaId">
-        <option [ngValue]="0" disabled>Seleccione</option>
-        @for (e of empresas(); track e.id) {
-          <option [ngValue]="e.id">{{ e.nombre }}</option>
+  <h2>{{ editandoId() ? 'Editar micro' : 'Nueva micro' }}</h2>
+  <form [formGroup]="form" (ngSubmit)="guardar()">
+    <div class="form dos">
+      <label>Placa
+        <input formControlName="placa" placeholder="Ej. V2A-123">
+      </label>
+      <label>Empresa
+        <select formControlName="empresaId">
+          <option [ngValue]="0" disabled>Seleccione</option>
+          @for (e of empresas(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }
+        </select>
+      </label>
+      <label>Capacidad (pasajeros)
+        <input type="number" formControlName="capacidad">
+      </label>
+      <label>Estado
+        <select formControlName="estado">
+          @for (s of estados; track s) { <option [ngValue]="s">{{ s }}</option> }
+        </select>
+      </label>
+      <label>Ruta
+        <select formControlName="rutaId">
+          <option [ngValue]="0">Sin ruta</option>
+          @for (r of rutas(); track r.id) { <option [ngValue]="r.id">{{ r.codigo }} · {{ r.nombre }}</option> }
+        </select>
+      </label>
+    </div>
+
+    <h3 class="sub">Cómo se ve en el mapa</h3>
+    <div class="personalizador">
+      <div class="controles">
+        <div class="grupo">
+          <span class="etiqueta">Tipo de unidad</span>
+          <div class="segmentos">
+            @for (t of tipos; track t.valor) {
+              <button type="button" [class.activo]="form.controls.tipo.value === t.valor" (click)="poner('tipo', t.valor)" [title]="t.detalle">{{ t.etiqueta }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="grupo">
+          <span class="etiqueta">Pintura</span>
+          <div class="segmentos">
+            @for (p of pinturas; track p.valor) {
+              <button type="button" [class.activo]="form.controls.pintura.value === p.valor" (click)="poner('pintura', p.valor)">{{ p.etiqueta }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="grupo">
+          <span class="etiqueta">Color de la carrocería</span>
+          <div class="colores">
+            @for (c of paleta; track c) {
+              <button type="button" class="tono" [style.background]="c" [class.sel]="!form.controls.colorDeRuta.value && form.controls.colorCarroceria.value === c"
+                      (click)="poner('colorCarroceria', c); poner('colorDeRuta', false)" [attr.aria-label]="'Color ' + c"></button>
+            }
+            <input type="color" formControlName="colorCarroceria" (input)="poner('colorDeRuta', false)" aria-label="Otro color">
+          </div>
+          <label class="check"><input type="checkbox" formControlName="colorDeRuta"> Usar el color de la ruta</label>
+        </div>
+
+        @if (form.controls.pintura.value !== 'COMPLETO') {
+          <div class="grupo">
+            <span class="etiqueta">{{ form.controls.pintura.value === 'FRANJA' ? 'Color de la franja' : 'Segundo tono' }}</span>
+            <div class="colores">
+              @for (c of paleta; track c) {
+                <button type="button" class="tono" [style.background]="c" [class.sel]="form.controls.colorFranja.value === c"
+                        (click)="poner('colorFranja', c)" [attr.aria-label]="'Color ' + c"></button>
+              }
+              <input type="color" formControlName="colorFranja" aria-label="Otro color de franja">
+            </div>
+          </div>
         }
-      </select>
-    </label>
-    <label>
-      Capacidad (pasajeros)
-      <input type="number" formControlName="capacidad">
-    </label>
-    <label>
-      Estado
-      <select formControlName="estado">
-        @for (s of estados; track s) {
-          <option [ngValue]="s">{{ s }}</option>
-        }
-      </select>
-    </label>
-    <label>
-      Ruta
-      <select formControlName="rutaId">
-        <option [ngValue]="0">Sin ruta</option>
-        @for (r of rutas(); track r.id) {
-          <option [ngValue]="r.id">{{ r.codigo }} · {{ r.nombre }}</option>
-        }
-      </select>
-    </label>
+
+        <div class="form dos">
+          <label>Cartel del parabrisas
+            <input formControlName="cartel" maxlength="24" placeholder="Ej. CERCADO">
+          </label>
+          <label>Número de línea
+            <input formControlName="numeroLinea" maxlength="6" [placeholder]="codigoRuta() ? 'Automático: ' + codigoRuta() : 'Ej. L3'">
+          </label>
+        </div>
+      </div>
+
+      <figure class="vista">
+        <figcaption>Vista previa</figcaption>
+        <div class="lateral" [innerHTML]="lateral(apariencia(), colorRuta())"></div>
+        <div class="fila">
+          <div class="frontal" [innerHTML]="frontal(apariencia(), colorRuta(), codigoRuta())"></div>
+          <div class="superior"><div [innerHTML]="superior(apariencia(), colorRuta())"></div><small>En el mapa</small></div>
+        </div>
+      </figure>
+    </div>
+
     @if (form.touched && form.invalid) {
-      <small class="error">Complete la placa (6 a 10 caracteres), la empresa y una capacidad válida</small>
+      <small class="error">Revise: placa de 6 a 10 caracteres, empresa, capacidad válida y colores en formato #rrggbb</small>
     }
     <div class="acciones">
       <button type="submit">{{ editandoId() ? 'Actualizar' : 'Guardar' }}</button>
-      @if (editandoId()) {
-        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
-      }
+      @if (editandoId()) { <button type="button" class="secundario" (click)="cancelar()">Cancelar</button> }
     </div>
   </form>
 </section>
 
 <section class="card">
   <h2>Micros</h2>
-  <table>
-    <thead>
-      <tr><th>Placa</th><th>Empresa</th><th>Cap.</th><th>Estado</th><th>Ruta</th><th></th></tr>
-    </thead>
-    <tbody>
-      @for (m of micros(); track m.id) {
-        <tr>
-          <td>{{ m.placa }}</td>
-          <td>{{ m.empresa }}</td>
-          <td>{{ m.capacidad }}</td>
-          <td>{{ m.estado }}</td>
-          <td>
-            @if (m.ruta) {
-              <span class="muestra" [style.background]="m.ruta.color"></span>{{ m.ruta.codigo ?? '' }} {{ m.ruta.nombre }}
-            }
-          </td>
-          <td class="acciones">
-            <button class="secundario" (click)="editar(m)">Editar</button>
-            <button class="peligro" (click)="eliminar(m)">Eliminar</button>
-          </td>
-        </tr>
-      } @empty {
-        <tr><td colspan="6">No hay micros registrados</td></tr>
-      }
-    </tbody>
-  </table>
+  <div class="tabla">
+    <table>
+      <thead>
+        <tr><th>Aspecto</th><th>Placa</th><th>Empresa</th><th>Cap.</th><th>Estado</th><th>Ruta</th><th></th></tr>
+      </thead>
+      <tbody>
+        @for (m of micros(); track m.id) {
+          <tr>
+            <td class="miniatura" [innerHTML]="lateral(m.apariencia ?? { tipo: 'BUS', pintura: 'COMPLETO' }, colorRuta(m.rutaId, m.ruta))"></td>
+            <td><strong>{{ m.placa }}</strong>@if (m.apariencia?.cartel) { <small class="suave"> · {{ m.apariencia?.cartel }}</small> }</td>
+            <td>{{ m.empresa }}</td>
+            <td>{{ m.capacidad }}</td>
+            <td><span class="chip">{{ m.estado }}</span></td>
+            <td>
+              @if (m.ruta) {
+                <span class="muestra" [style.background]="m.ruta.color"></span>{{ m.ruta.codigo ?? '' }} {{ m.ruta.nombre }}
+              }
+            </td>
+            <td class="acciones">
+              <button class="secundario" (click)="editar(m)">Editar</button>
+              <button class="peligro" (click)="eliminar(m)">Eliminar</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7">No hay micros registradas</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
 </section>

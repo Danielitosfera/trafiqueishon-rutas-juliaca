@@ -30,4 +30,29 @@ public class Micro {
 
     /** Ruta que cubre la micro (id en ms-rutas-service); puede no tener ruta asignada. */
     private Integer rutaId;
+
+    // ----- Apariencia en el mapa (personalizable) -----
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private TipoVehiculo tipo = TipoVehiculo.BUS;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
+    private Pintura pintura = Pintura.COMPLETO;
+
+    /** Color de la carroceria (#rrggbb); si es nulo el mapa usa el color de la ruta. */
+    @Column(length = 7)
+    private String colorCarroceria;
+
+    /** Color de la franja o del segundo tono (#rrggbb). */
+    @Column(length = 7)
+    private String colorFranja;
+
+    /** Texto del cartel del parabrisas (destino o referencia). */
+    @Column(length = 24)
+    private String cartel;
+
+    /** Numero de linea que se muestra; si es nulo se usa el codigo de la ruta. */
+    @Column(length = 6)
+    private String numeroLinea;
 }

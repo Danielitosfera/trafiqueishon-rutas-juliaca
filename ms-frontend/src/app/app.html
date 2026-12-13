@@ -1,10 +1,17 @@
 <header class="barra">
-  <strong>Trafiqueishon · Rutas de Juliaca</strong>
+  <div class="marca">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="5" width="28" height="19" rx="5" fill="var(--acento)"/><rect x="6" y="9" width="20" height="8" rx="2" fill="var(--superficie)"/><circle cx="9.5" cy="26" r="3" fill="var(--texto)"/><circle cx="22.5" cy="26" r="3" fill="var(--texto)"/><rect x="7" y="19.5" width="4" height="2" rx="1" fill="var(--sobre-acento)"/><rect x="21" y="19.5" width="4" height="2" rx="1" fill="var(--sobre-acento)"/></svg>
+    <span>Trafiqueishon<small>Rutas de Juliaca</small></span>
+  </div>
   <nav>
     <a routerLink="/mapa" routerLinkActive="activo">Mapa</a>
     <a routerLink="/rutas" routerLinkActive="activo">Rutas</a>
     <a routerLink="/empresas" routerLinkActive="activo">Empresas</a>
     <a routerLink="/micros" routerLinkActive="activo">Micros</a>
+    <button class="tema" type="button" (click)="temaService.alternar()"
+            [attr.aria-label]="'Cambiar a modo ' + (temaService.tema() === 'oscuro' ? 'claro' : 'oscuro')">
+      {{ temaService.tema() === 'oscuro' ? '☀️' : '🌙' }}<span class="tema-texto"> {{ temaService.tema() === 'oscuro' ? 'Modo claro' : 'Modo oscuro' }}</span>
+    </button>
   </nav>
 </header>
 

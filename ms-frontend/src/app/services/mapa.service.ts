@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Ruta } from '../models/ruta';
+import { Apariencia } from '../vehiculo/vehiculo';
 import { silencioso } from '../interceptors/contexto';
 
 export type Sentido = 'IDA' | 'VUELTA';
@@ -85,5 +86,10 @@ export class MapaService {
   eta(rutaId: number, sentido: Sentido, lat: number, lon: number): Observable<Eta> {
     const params = new HttpParams().set('rutaId', rutaId).set('sentido', sentido).set('lat', lat).set('lon', lon);
     return this.http.get<Eta>(`${this.api}/seguimiento/eta`, { params, context: silencioso() });
+  }
+
+  /** Apariencia de las micros por placa; el servidor la cachea 30 s, asi que se puede pedir seguido. */
+  apariencias(): Observable<Record<string, Apariencia>> {
+    return this.http.get<Record<string, Apariencia>>(`${this.api}/micro/apariencias`, { context: silencioso() });
   }
 }
