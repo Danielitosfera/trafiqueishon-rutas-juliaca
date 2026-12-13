@@ -50,31 +50,38 @@ function colores(ap: Apariencia, colorRuta: string): { cuerpo: string; franja: s
   return { cuerpo, franja };
 }
 
-const MEDIDAS: Record<TipoVehiculo, { ancho: number; largo: number }> = {
-  BUS: { ancho: 13, largo: 34 },
-  CUSTER: { ancho: 12, largo: 26 },
-  COMBI: { ancho: 11, largo: 19 }
+/**
+ * Medidas del icono del mapa. Misma forma que en TrafiTrack (rectangulo redondeado gordo, ~1.8:1 con una ventana
+ * oscura), un poco mas grande para que se note la personalizacion.
+ */
+const MEDIDAS: Record<TipoVehiculo, { largo: number; ancho: number }> = {
+  BUS: { largo: 26, ancho: 14 },
+  CUSTER: { largo: 22, ancho: 12.5 },
+  COMBI: { largo: 18, ancho: 11 }
 };
 
-/** Vista desde arriba, con el frente hacia arriba (norte); se gira con CSS segun el rumbo. */
-export function svgSuperior(ap: Apariencia, colorRuta: string, rumbo = 0, escala = 1): string {
-  const { ancho: w, largo: l } = MEDIDAS[ap.tipo];
+/**
+ * Vista desde arriba para el mapa: el frente mira a la derecha y se gira con CSS segun el rumbo
+ * (rumbo en grados desde el norte, como una brujula).
+ */
+export function svgSuperior(ap: Apariencia, colorRuta: string, rumbo = 90, escala = 1, contorno = '#10111a'): string {
+  const { largo: l, ancho: w } = MEDIDAS[ap.tipo];
   const { cuerpo, franja } = colores(ap, colorRuta);
   const id = `c${Math.random().toString(36).slice(2, 8)}`;
   const pintura =
     ap.pintura === 'FRANJA'
-      ? `<rect x="${w * 0.36}" y="0" width="${w * 0.28}" height="${l}" fill="${franja}"/>`
+      ? `<rect x="0" y="${w * 0.36}" width="${l}" height="${w * 0.28}" fill="${franja}"/>`
       : ap.pintura === 'DOS_TONOS'
-        ? `<rect x="${w / 2}" y="0" width="${w / 2}" height="${l}" fill="${franja}"/>`
+        ? `<rect x="0" y="${w / 2}" width="${l}" height="${w / 2}" fill="${franja}"/>`
         : '';
-  const vidrio = '#14161f';
-  return `<svg class="giro" xmlns="http://www.w3.org/2000/svg" width="${w * escala}" height="${l * escala}" viewBox="0 0 ${w} ${l}" style="transform:rotate(${rumbo}deg)">
-    <defs><clipPath id="${id}"><rect width="${w}" height="${l}" rx="3"/></clipPath></defs>
-    <g clip-path="url(#${id})"><rect width="${w}" height="${l}" fill="${cuerpo}"/>${pintura}
-      <rect x="1.3" y="1.2" width="${w - 2.6}" height="3.4" rx="1" fill="${vidrio}"/>
-      <rect x="1.6" y="${l - 3.6}" width="${w - 3.2}" height="2" rx=".8" fill="${vidrio}" opacity=".85"/>
-      <rect x="${w / 2 - 2}" y="${l * 0.45}" width="4" height="4" rx=".8" fill="#fff" opacity=".35"/></g>
-    <rect width="${w}" height="${l}" rx="3" fill="none" stroke="#10111a" stroke-width="1.1"/></svg>`;
+  const vidrio = '#17202a';
+  return `<svg class="giro" xmlns="http://www.w3.org/2000/svg" width="${l * escala}" height="${w * escala}" viewBox="0 0 ${l} ${w}" style="transform:rotate(${rumbo - 90}deg)">
+    <defs><clipPath id="${id}"><rect width="${l}" height="${w}" rx="4"/></clipPath></defs>
+    <g clip-path="url(#${id})"><rect width="${l}" height="${w}" fill="${cuerpo}"/>${pintura}
+      <rect x="${l * 0.72}" y="1.4" width="${l * 0.2}" height="${w - 2.8}" rx="1.6" fill="${vidrio}"/>
+      <rect x="${l * 0.1}" y="1.8" width="${l * 0.08}" height="${w - 3.6}" rx="1" fill="${vidrio}" opacity=".8"/>
+      <rect x="${l * 0.24}" y="1.4" width="${l * 0.4}" height="${w * 0.22}" rx="1" fill="${vidrio}" opacity=".9"/></g>
+    <rect x=".5" y=".5" width="${l - 1}" height="${w - 1}" rx="3.6" fill="none" stroke="${contorno}" stroke-width="1"/></svg>`;
 }
 
 /** Vista lateral (frente a la derecha). */

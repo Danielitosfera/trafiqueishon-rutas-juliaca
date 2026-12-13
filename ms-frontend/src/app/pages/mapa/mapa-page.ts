@@ -225,6 +225,9 @@ export class MapaPage implements AfterViewInit, OnDestroy {
 
   elegir(rutaId: number | null): void {
     this.seleccionada.set(rutaId === this.seleccionada() ? null : rutaId);
+    this.capaMicros.clearLayers();
+    this.microsEnMapa.clear();
+    this.enMovimiento.clear();
     this.sentido.set('AMBAS');
     this.refrescar();
   }
@@ -293,7 +296,7 @@ export class MapaPage implements AfterViewInit, OnDestroy {
           const existente = this.microsEnMapa.get(m.placa);
           if (existente) {
             existente.setTooltipContent(esc(texto));
-            existente.getElement()?.querySelector<SVGElement>('.giro')?.style.setProperty('transform', `rotate(${rumbo}deg)`);
+            existente.getElement()?.querySelector<SVGElement>('.giro')?.style.setProperty('transform', `rotate(${rumbo - 90}deg)`);
             this.enMovimiento.set(m.placa, { desde: [existente.getLatLng().lat, existente.getLatLng().lng], hasta: [m.lat, m.lon], t0: performance.now() });
             return;
           }
@@ -301,7 +304,7 @@ export class MapaPage implements AfterViewInit, OnDestroy {
           const marcador = L.marker([m.lat, m.lon], {
             icon: L.divIcon({
               className: 'micro-vivo',
-              html: `<div class="carro">${svgSuperior(ap, colorRuta, rumbo, this.escalaMicro())}<b class="num" style="background:${colorSeguro(colorRuta)};color:${textoNum}">${esc(linea)}</b></div>`,
+              html: `<div class="carro">${svgSuperior(ap, colorRuta, rumbo, this.escalaMicro(), this.temaService.tema() === 'oscuro' ? '#e8ecff' : '#10111a')}${this.mostrarNumero() ? `<b class="num" style="background:${colorSeguro(colorRuta)};color:${textoNum}">${esc(linea)}</b>` : ''}</div>`,
               iconSize: [60, 60],
               iconAnchor: [30, 30]
             })
@@ -338,7 +341,12 @@ export class MapaPage implements AfterViewInit, OnDestroy {
   /** Tamano del carrito segun el zoom (se ve mas grande al acercarse). */
   private escalaMicro(): number {
     const z = this.mapa.getZoom();
-    return z <= 13 ? 1 : z <= 14 ? 1.2 : z <= 15 ? 1.45 : z <= 16 ? 1.8 : 2.2;
+    return z <= 13 ? 0.9 : z <= 14 ? 1.1 : z <= 15 ? 1.35 : z <= 16 ? 1.7 : 2.1;
+  }
+
+  /** El numero de linea junto al carrito solo se muestra de cerca o con una ruta elegida (si no, tapa el mapa). */
+  private mostrarNumero(): boolean {
+    return this.mapa.getZoom() >= 15 || this.seleccionada() !== null;
   }
 
   /** Rumbo (grados desde el norte) segun el tramo de la ruta donde esta la micro: estable y correcto desde el primer cuadro. */

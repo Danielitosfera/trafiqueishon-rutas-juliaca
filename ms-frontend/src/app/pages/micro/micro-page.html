@@ -88,7 +88,7 @@
         <div class="lateral" [innerHTML]="lateral(apariencia(), colorRuta())"></div>
         <div class="fila">
           <div class="frontal" [innerHTML]="frontal(apariencia(), colorRuta(), codigoRuta())"></div>
-          <div class="superior"><div [innerHTML]="superior(apariencia(), colorRuta())"></div><small>En el mapa</small></div>
+          <div class="superior"><div [innerHTML]="superior(apariencia(), colorRuta())"></div><div class="real" [innerHTML]="superiorChico(apariencia(), colorRuta())"></div><small>En el mapa (ampliado y tamaño real)</small></div>
         </div>
       </figure>
     </div>

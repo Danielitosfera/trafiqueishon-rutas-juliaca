@@ -74,7 +74,8 @@ export class MicroPage implements OnInit {
   html(svg: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(svg); }
   lateral = (a: Apariencia, c: string) => this.html(svgLateral(a, c));
   frontal = (a: Apariencia, c: string, l: string) => this.html(svgFrontal(a, c, l));
-  superior = (a: Apariencia, c: string) => this.html(svgSuperior(a, c, 0, 2.4));
+  superior = (a: Apariencia, c: string) => this.html(svgSuperior(a, c, 90, 3.2, '#e8ecff'));
+  superiorChico = (a: Apariencia, c: string) => this.html(svgSuperior(a, c, 90, 1, '#e8ecff'));
 
   poner<K extends keyof ReturnType<typeof this.form.getRawValue>>(campo: K, valor: ReturnType<typeof this.form.getRawValue>[K]): void {
     this.form.patchValue({ [campo]: valor } as never);
