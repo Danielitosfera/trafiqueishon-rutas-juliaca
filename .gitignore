@@ -5,3 +5,10 @@ dist/
 .idea/
 *.iml
 .env
+
+# Documentacion: archivos intermedios de LaTeX
+documentacion/latex/*.aux
+documentacion/latex/*.log
+documentacion/latex/*.out
+documentacion/latex/*.toc
+documentacion/latex/*.pandoc.tex

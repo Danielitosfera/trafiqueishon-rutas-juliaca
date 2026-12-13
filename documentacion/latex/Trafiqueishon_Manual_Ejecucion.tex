@@ -1,0 +1,297 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{trafiqueishon}
+\encabezadocorto{Trafiqueishon: manual de ejecución}
+\title{Trafiqueishon – Rutas de Juliaca: manual de ejecución\\[0.4em]\large Instalación, puesta en marcha y despliegue de los microservicios}
+\author{Universidad Nacional de Juliaca\\Docente: Noe Wilber Tipo Mamani\\Proyecto Trafiqueishon}
+\date{Diciembre de 2026 \,·\, Versión 1.0}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\section*{Resumen}
+Este manual explica, paso a paso, cómo poner en marcha Trafiqueishon – Rutas de Juliaca: un sistema de microservicios con Spring Boot y Spring Cloud (servidor de configuración, registro Eureka, puerta de enlace, cuatro servicios de negocio con cuatro bases de datos distintas) y un frontend Angular. Se describen tres formas de ejecutarlo (Docker Compose local, Docker Compose con la configuración leída desde GitHub, y una ventana de terminal por servicio), cómo comprobar que todo funciona, cómo ejecutar las pruebas automáticas, cómo desplegarlo en una máquina virtual de Azure y cómo resolver los problemas más frecuentes.
+
+\noindent\textit{Palabras clave:} microservicios, Spring Cloud, Docker Compose, Eureka, Azure, manual de ejecución
+
+\section{Introducción}
+Este documento sigue las normas de la séptima edición del manual de la American Psychological Association (2020). Los comandos se muestran en recuadros grises y se escriben en una terminal de Linux (también sirven en macOS y, con ligeros cambios de ruta, en Windows con WSL).
+
+\subsection{Qué se va a ejecutar}
+El sistema se compone de ocho programas propios y cuatro bases de datos, resumidos en la \autoref{tab:servicios}.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
+\caption{Servicios, puertos y bases de datos}\label{tab:servicios}\\
+\toprule
+Servicio & Puerto & Base de datos & Función\\
+\midrule
+\endhead
+\texttt{ms-config-server} & 7070 & Repositorio Git & Entrega la configuración a los demás.\\
+\texttt{ms-eureka-server} & 8761 & -- & Registro y descubrimiento de servicios.\\
+\texttt{ms-gateway-server} & 8080 & -- & Única puerta de entrada; CORS y enrutamiento.\\
+\texttt{ms-rutas-service} & 8081 (8082) & PostgreSQL + PostGIS & Rutas, paraderos y trazados de ida y vuelta.\\
+\texttt{ms-flota-service} & 8083 & MySQL & Empresas, choferes, micros y asignaciones.\\
+\texttt{ms-seguimiento-service} & 8084 & Redis & Posición en vivo y tiempo de llegada.\\
+\texttt{ms-pasajeros-service} & 8085 & MongoDB & Perfil anónimo, favoritos e historial opcional.\\
+\texttt{ms-frontend} & 4200 & -- & Página web (Angular, servida por nginx).\\
+\bottomrule
+\end{longtable}
+
+El proyecto se guarda en dos repositorios de Git: \texttt{trafiqueishon-rutas-juliaca} (el código) y \texttt{trafiqueishon-rutas-juliaca-config} (los archivos de configuración que lee el Config Server). El segundo debe estar en la carpeta contigua al primero cuando se ejecuta en local.
+
+\subsection{Requisitos}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{11.0cm}@{}}
+\caption{Requisitos según la forma de ejecución}\label{tab:requisitos}\\
+\toprule
+Requisito & Detalle\\
+\midrule
+\endhead
+Memoria & 8 GB como mínimo; se recomiendan 16 GB (siete programas Java y cuatro bases de datos a la vez).\\
+Docker & Docker Engine y el plugin \texttt{docker compose} versión 2 o superior (Docker, s.\,f.). Se probó con Compose 5.8.\\
+Git & Para clonar los repositorios. El de configuración es privado: se necesita un token personal de GitHub con permiso de lectura.\\
+Puertos libres & 4200, 8080, 8761, 7070 y, para ejecución por ventanas, 8081 a 8085 y los de las bases.\\
+Solo para ventanas & JDK 17 o superior, Maven 3.9 y una terminal gráfica; Node 22 se descarga solo.\\
+\bottomrule
+\end{longtable}
+
+\begin{figure}[H]
+\caption{Comprobación de los requisitos}\label{fig:req}
+% captura: salida de estos comandos
+\begin{lstlisting}
+docker --version
+docker compose version
+git --version
+free -h
+\end{lstlisting}
+\end{figure}
+
+\begin{nota}\textit{Nota.} Si \texttt{docker compose version} dice que el comando no existe, falta el plugin de Compose. En Linux se instala con el paquete \texttt{docker-compose-plugin} o copiando el binario oficial a \texttt{\textasciitilde/.docker/cli-plugins/docker-compose}.\end{nota}
+
+\section{Opción A: Docker Compose en la computadora}
+Es la forma más rápida de verlo funcionando. El Config Server lee los archivos de la carpeta hermana, así que no se necesita internet ni GitHub.
+
+\subsection{Paso 1. Obtener los dos repositorios}
+\begin{figure}[H]
+\caption{Descarga de los dos repositorios en la misma carpeta}\label{fig:clonar}
+\begin{lstlisting}
+mkdir -p ~/proyectos && cd ~/proyectos
+git clone https://github.com/Danielitosfera/trafiqueishon-rutas-juliaca.git
+git clone https://github.com/Danielitosfera/trafiqueishon-rutas-juliaca-config.git
+cd trafiqueishon-rutas-juliaca
+\end{lstlisting}
+\end{figure}
+
+\subsection{Paso 2. Construir y levantar todo}
+\begin{figure}[H]
+\caption{Construcción y arranque de los 12 contenedores}\label{fig:up-local}
+\begin{lstlisting}
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+\end{lstlisting}
+\end{figure}
+
+La primera vez tarda entre 6 y 10 minutos porque construye las ocho imágenes (Maven y npm descargan sus dependencias). Docker arranca los contenedores en orden: primero las bases y el Config Server, luego Eureka y después los servicios, esperando a que cada uno esté sano (comprobaciones \texttt{healthcheck}).
+
+\subsection{Paso 3. Comprobar}
+\begin{figure}[H]
+\caption{Estado de los contenedores y de Eureka}\label{fig:ps}
+\begin{lstlisting}
+docker compose -f docker-compose.yml -f docker-compose.local.yml ps
+curl -s localhost:8761/eureka/apps -H 'Accept: application/json' | grep -o '"app":"[A-Z-]*"' | sort -u
+\end{lstlisting}
+\end{figure}
+
+Deben verse 12 contenedores en estado \textit{Up} y, en Eureka, cinco servicios: \texttt{MS-GATEWAY-SERVER}, \texttt{MS-RUTAS-SERVICE}, \texttt{MS-FLOTA-SERVICE}, \texttt{MS-SEGUIMIENTO-SERVICE} y \texttt{MS-PASAJEROS-SERVICE}. Los servicios tardan un par de minutos en registrarse tras el arranque. Abra después \texttt{http://localhost:4200} (\autoref{fig:resultado}).
+
+\begin{figure}[H]
+\caption{Resultado esperado en el navegador}\label{fig:resultado}
+\includegraphics[width=\linewidth]{capturas/mapa_inicio.png}
+\end{figure}
+
+\begin{figure}[H]
+\caption{Panel de Eureka con los servicios registrados}\label{fig:eureka}
+\includegraphics[width=\linewidth]{capturas/eureka.png}
+\end{figure}
+
+\section{Opción B: Docker Compose leyendo la configuración de GitHub}
+Es la forma en que se despliega en un servidor real: el Config Server clona el repositorio de configuración con un token y los secretos se pasan por variables de entorno, no por archivos del repositorio.
+
+\subsection{Paso 1. Clonar solo el repositorio de código}
+\begin{figure}[H]
+\caption{Clonación del repositorio de código}\label{fig:clon-b}
+\begin{lstlisting}
+git clone https://github.com/Danielitosfera/trafiqueishon-rutas-juliaca.git
+cd trafiqueishon-rutas-juliaca
+\end{lstlisting}
+\end{figure}
+
+\subsection{Paso 2. Crear el archivo de secretos}
+Copie la plantilla y edítela. El archivo \texttt{.env} \textbf{nunca} debe subirse a Git.
+
+\begin{figure}[H]
+\caption{Creación del archivo \texttt{.env}}\label{fig:env}
+\begin{lstlisting}
+cp .env.example .env
+nano .env
+\end{lstlisting}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{10.8cm}@{}}
+\caption{Variables del archivo \texttt{.env}}\label{tab:env}\\
+\toprule
+Variable & Para qué sirve\\
+\midrule
+\endhead
+\texttt{DB\_PASSWORD} & Clave de PostgreSQL y de MySQL. Use una clave propia, no \texttt{123456}.\\
+\texttt{CONFIG\_PASSWORD} & Clave con la que los servicios (usuario \texttt{root}) piden su configuración al Config Server.\\
+\texttt{CONFIG\_GIT\_URI} & Dirección del repositorio de configuración (\texttt{https://github.com/…-config.git}).\\
+\texttt{CONFIG\_GIT\_USER} & Usuario de GitHub dueño del token.\\
+\texttt{CONFIG\_GIT\_TOKEN} & Token personal con permiso de solo lectura del repositorio de configuración.\\
+\texttt{FRONTEND\_URL} & Dirección desde la que se abre la página (la usa el Gateway para permitir el acceso, CORS).\\
+\texttt{SIMULACION} & \texttt{true} mueve 32 micros virtuales (demostración); en producción debe ser \texttt{false}.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Paso 3. Levantar y comprobar}
+\begin{figure}[H]
+\caption{Arranque con la configuración desde GitHub}\label{fig:up-b}
+\begin{lstlisting}
+docker compose up -d --build
+docker compose ps
+curl -s -u root:SU_CONFIG_PASSWORD localhost:7070/ms-seguimiento-service/development | head -c 400
+\end{lstlisting}
+\end{figure}
+
+La última orden debe devolver un JSON cuyo \texttt{name} es \texttt{ms-seguimiento-service} y cuyas fuentes mencionan el repositorio de GitHub. Si responde 401, el usuario o la clave no coinciden con \texttt{CONFIG\_PASSWORD}.
+
+\begin{nota}\textit{Nota.} Los volúmenes de las bases de datos conservan su clave original. Si cambia \texttt{DB\_PASSWORD} después de haber arrancado una vez, PostgreSQL y MySQL seguirán con la clave anterior y los servicios no podrán entrar (véase la \autoref{tab:fallas}).\end{nota}
+
+\section{Opción C: una ventana de terminal por servicio}
+Es la forma que usan las guías del curso: cada microservicio corre en su propia ventana y se ven sus registros por separado. Requiere JDK 17, Maven y una terminal gráfica.
+
+\begin{figure}[H]
+\caption{Arranque por ventanas}\label{fig:ventanas}
+\begin{lstlisting}
+./herramientas/1-bases.sh                       # PostGIS :5433, MySQL :3307, Redis :6380, MongoDB :27018
+./herramientas/2-ventanas.sh --dos-instancias   # config, eureka, rutas (8081 y 8082), flota, seguimiento, pasajeros, gateway, frontend
+\end{lstlisting}
+\end{figure}
+
+El primer script levanta solo las cuatro bases de datos en Docker. El segundo abre una ventana por servicio en el orden de las guías (config, eureka, rutas, flota, seguimiento, pasajeros, gateway, frontend) y, con \texttt{{-}{-}dos-instancias}, inicia \texttt{ms-rutas-service} también en el puerto 8082 para ver el balanceador de carga. Espere unos dos minutos. Para terminar:
+
+\begin{figure}[H]
+\caption{Apagado de todo}\label{fig:parar}
+\begin{lstlisting}
+./herramientas/3-parar.sh --bases
+\end{lstlisting}
+\end{figure}
+
+\section{Qué probar una vez en marcha}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{11.6cm}@{}}
+\caption{Pruebas funcionales}\label{tab:pruebas}\\
+\toprule
+Prueba & Cómo hacerla y qué debe verse\\
+\midrule
+\endhead
+Mapa del pasajero & Abrir \texttt{http://localhost:4200}: se ven las líneas cercanas, las micros moviéndose y la etiqueta «En vivo» en verde.\\
+Puerta única & \texttt{curl localhost:8080/ruta} devuelve la lista de las 8 rutas con su color.\\
+Tiempo de llegada & Elegir una línea en el mapa: aparece «Próxima micro en N min» y la placa que llega primero.\\
+Balanceo de carga & Solo en la opción C con dos instancias: llamar varias veces a \texttt{/ruta/1} y ver cómo se alternan las ventanas 8081 y 8082.\\
+Cortacircuitos & Detener \texttt{ms-rutas-service} y consultar \texttt{/micro/1}: la ruta dice «Servicio no disponible» en vez de fallar; al volver el servicio se recupera.\\
+CORS & Abrir la página desde \texttt{http://localhost:4200} y comprobar que no hay errores de origen cruzado en la consola del navegador.\\
+Privacidad & Crear un pasajero y verificar que \texttt{POST /pasajero/\{id\}/viajes} no guarda nada hasta activar el historial.\\
+\bottomrule
+\end{longtable}
+
+Las interfaces de documentación (Swagger) de cada servicio están en \texttt{http://localhost:PUERTO/doc/swagger-ui.html}, con \texttt{PUERTO} igual a 8081, 8083, 8084 u 8085 en la opción C.
+
+\section{Pruebas automáticas}
+Cada servicio con lógica propia trae pruebas con JUnit y Mockito. Se ejecutan desde la carpeta de cada servicio.
+
+\begin{figure}[H]
+\caption{Ejecución de las pruebas de un servicio}\label{fig:test}
+\begin{lstlisting}
+cd ms-flota-service
+mvn test
+\end{lstlisting}
+\end{figure}
+
+En total son 33 pruebas: reglas de la flota (placas y RUC únicos, asignaciones de la misma empresa, apariencia de las micros), geometría y simplificación de trazados, proyección sobre el recorrido, cálculo del tiempo de llegada y privacidad del pasajero. Las consultas espaciales de PostGIS y la interfaz Angular se verificaron manualmente y no tienen prueba automática.
+
+\section{Despliegue en Azure}
+Para una máquina virtual de Azure (cuenta de estudiante) se usa la Opción B. Una máquina pequeña de 4 GB no alcanza; se recomienda una de 4 vCPU y 16 GB (por ejemplo, \texttt{Standard\_D4s\_v5}) con Ubuntu 24.04 y una IP pública fija (Microsoft, s.\,f.).
+
+\begin{enumerate}
+\item Crear la máquina y abrir en el grupo de seguridad solo los puertos 22, 80 y 8080. Los puertos 7070, 8761 y los de las bases \textbf{no} deben abrirse a internet.
+\item Instalar Docker: \texttt{curl -fsSL https://get.docker.com | sh} y agregar el usuario al grupo \texttt{docker}.
+\item Clonar el repositorio, crear el \texttt{.env} con claves reales y \texttt{SIMULACION=false}.
+\item Construir el frontend con la dirección pública del Gateway y levantar todo:
+\end{enumerate}
+
+\begin{figure}[H]
+\caption{Construcción del frontend para Azure}\label{fig:azure}
+\begin{lstlisting}
+docker compose build --build-arg API_URL=http://IP_PUBLICA:8080 ms-frontend
+docker compose up -d --build
+\end{lstlisting}
+\end{figure}
+
+Para ahorrar crédito, programe el apagado automático de la máquina a las 22:00 y su encendido a las 16:45; una máquina desasignada no cobra cómputo, solo el disco. Los contenedores tienen \texttt{restart: unless-stopped} y se levantan solos al encender. Antes de recibir usuarios reales falta, como mínimo, publicar con HTTPS, validar el inicio de sesión con Google y medir la carga; el detalle está en el archivo \texttt{AZURE.md} del repositorio.
+
+\section{Mantenimiento}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{9.8cm}@{}}
+\caption{Operaciones habituales}\label{tab:operaciones}\\
+\toprule
+Qué quiero hacer & Comando\\
+\midrule
+\endhead
+Ver los registros de un servicio & \texttt{docker compose logs -{}-tail 100 -f ms-rutas-service}\\
+Reiniciar un servicio & \texttt{docker compose restart ms-flota-service}\\
+Reconstruir tras cambiar código & \texttt{docker compose up -d -{}-build ms-frontend}\\
+Apagar conservando los datos & \texttt{docker compose down}\\
+Apagar y \textbf{borrar los datos} & \texttt{docker compose down -v}\\
+Actualizar la configuración & Subir el cambio al repositorio de configuración y reiniciar el servicio afectado.\\
+\bottomrule
+\end{longtable}
+
+\section{Problemas frecuentes}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{10.2cm}@{}}
+\caption{Problema y solución}\label{tab:fallas}\\
+\toprule
+Problema & Causa y solución\\
+\midrule
+\endhead
+Un servicio se reinicia sin parar y el registro dice «password authentication failed» o «Access denied for user root». & Cambió \texttt{DB\_PASSWORD} con volúmenes ya creados. Opciones: volver a la clave anterior, cambiar la clave dentro de la base (\texttt{ALTER USER}), o borrar los volúmenes con \texttt{docker compose down -v} (se pierden los datos de prueba, que se vuelven a sembrar).\\
+La página carga pero dice que no hay líneas cerca. & Los servicios aún se están registrando en Eureka (error 503 del Gateway). Espere uno o dos minutos y recargue.\\
+El Config Server responde 401. & El usuario o la clave no coinciden con \texttt{CONFIG\_PASSWORD}.\\
+El Config Server no arranca o responde 500 con GitHub. & Token vencido o sin permiso de lectura, o dirección del repositorio mal escrita. Revise con \texttt{docker compose logs ms-config-server}.\\
+Error «port is already allocated». & Otro programa usa ese puerto. Deténgalo o apague una ejecución anterior con \texttt{docker compose down}.\\
+Un servicio se detiene con «OutOfMemory» o la computadora se vuelve lenta. & Falta memoria. Cierre otros programas o use una máquina de 16 GB.\\
+La primera construcción falla al descargar dependencias. & Problema de internet; repita el comando, Docker conserva lo ya descargado.\\
+El mapa carga pero en la consola hay errores de origen cruzado (CORS). & \texttt{FRONTEND\_URL} no coincide con la dirección desde la que se abre la página.\\
+En Azure el frontend llama a \texttt{localhost:8080}. & Se construyó sin \texttt{API\_URL}; reconstruya con la dirección pública del Gateway (\autoref{fig:azure}).\\
+\bottomrule
+\end{longtable}
+
+\section{Subir los cambios a GitHub}
+\begin{figure}[H]
+\caption{Publicación de los dos repositorios}\label{fig:push}
+\begin{lstlisting}
+cd ~/proyectos/trafiqueishon-rutas-juliaca        && git push
+cd ~/proyectos/trafiqueishon-rutas-juliaca-config && git push
+\end{lstlisting}
+\end{figure}
+
+Cuando Git pida contraseña, escriba el token personal de GitHub, no la clave de la cuenta. Nunca guarde el token dentro del repositorio ni lo comparta; si se filtra, revóquelo en la configuración de la cuenta.
+
+\begin{referencias}
+American Psychological Association. (2020). \textit{Publication manual of the American Psychological Association} (7.ª ed.). https://doi.org/10.1037/0000165-000
+
+Docker. (s.\,f.). \textit{Docker Compose overview}. Docker Docs. https://docs.docker.com/compose/
+
+Microsoft. (s.\,f.). \textit{Azure Virtual Machines documentation}. Microsoft Learn. https://learn.microsoft.com/azure/virtual-machines/
+
+Spring. (s.\,f.). \textit{Spring Cloud}. https://spring.io/projects/spring-cloud
+\end{referencias}
+
+\end{document}

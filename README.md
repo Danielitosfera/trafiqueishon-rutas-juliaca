@@ -80,7 +80,7 @@ En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONF
 - **Privacidad:** `POST /viajes` no guarda nada hasta activar el historial; desactivarlo o borrar la cuenta elimina todo.
 
 ## Personalizar las micros
-En **Micros** cada unidad se configura con vista previa en vivo (lateral, frontal y cómo se ve en el mapa)
+En **Micros** cada unidad se configura con vista previa en vivo del carrito del mapa (cuadrito de color con borde y el bus de lado): tipo (bus, custer, combi), pintura (completa, con franja, dos tonos), colores, cartel y número de línea. El mapa lo muestra a todos los pasajeros en menos de un minuto.
 
 ## Temas
 Tres temas (botón 🎨 en el menú ⋯ del panel): **Clásico** (por defecto, como la web de TrafiTrack: mapa azul marino con avenidas naranjas y panel blanco flotante), **Oscuro** y **Claro**. Se recuerda en el navegador.
@@ -90,6 +90,9 @@ El mapa no usa servidores de mosaicos de terceros: dibuja las calles de Juliaca 
 
 ## Pruebas automáticas
 `mvn test` en cada servicio: **33 tests** (reglas de flota, geometría y simplificación, proyección sobre el trazado, ETA, privacidad del pasajero). Las consultas espaciales de PostGIS y el frontend se verificaron manualmente (no tienen test automático).
+
+## Documentación (manuales para INDECOPI y la universidad)
+En `documentacion/` están los tres manuales en **PDF** y **Word**: `Trafiqueishon_Manual_Usuario`, `Trafiqueishon_Manual_Ejecucion` y `Trafiqueishon_Codigo_Fuente`. Su fuente en LaTeX está en `documentacion/latex/` (ver `LEEME.md`; `./construir.sh` los regenera, incluido el código fuente, que se lee del proyecto).
 
 ## Docker Compose y Azure
 Requiere el plugin `docker compose` (v2). Probado con Compose 5.8: las 8 imágenes se construyen, los 12 contenedores quedan estables y pasan las mismas pruebas que en local (ETA, Feign, Circuit Breaker, CORS).
