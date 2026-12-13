@@ -12,7 +12,7 @@
     <ul class="rutas">
       @for (c of cercanas(); track c.ruta.id) {
         <li [class.activa]="seleccionada() === c.ruta.id" (click)="elegir(c.ruta.id!)">
-          <span class="muestra" [style.background]="c.ruta.color"></span>
+          <span class="muestra" [style.background]="claro(c.ruta.color)"></span>
           <div>
             <strong>{{ c.ruta.codigo }}</strong>
             <small>{{ c.ruta.nombre }}</small>
