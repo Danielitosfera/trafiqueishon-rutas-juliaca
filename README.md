@@ -80,10 +80,10 @@ En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONF
 - **Privacidad:** `POST /viajes` no guarda nada hasta activar el historial; desactivarlo o borrar la cuenta elimina todo.
 
 ## Personalizar las micros
-En **Micros** cada unidad se configura con vista previa en vivo (lateral, frontal y cómo se ve en el mapa): tipo (**bus, custer o combi**), pintura (**color completo, con franja o dos tonos**), colores, **cartel** del parabrisas y **número de línea** (por defecto, el código de la ruta). Se guarda en MySQL (`ms-flota-service`) y el mapa la une por placa con `GET /micro/apariencias` (una sola consulta liviana, cacheada 30 s). Las micros virtuales de la demo se registran con 3 empresas de ejemplo (`SIMULACION=true`).
+En **Micros** cada unidad se configura con vista previa en vivo (lateral, frontal y cómo se ve en el mapa)
 
-## Modo claro y oscuro
-Botón en la barra superior (☀️/🌙); se recuerda en el navegador. El mapa, el panel y los formularios usan las mismas variables de color.
+## Temas
+Tres temas (botón 🎨 en el menú ⋯ del panel): **Clásico** (por defecto, como la web de TrafiTrack: mapa azul marino con avenidas naranjas y panel blanco flotante), **Oscuro** y **Claro**. Se recuerda en el navegador.
 
 ## Mapa de calles propio
 El mapa no usa servidores de mosaicos de terceros: dibuja las calles de Juliaca desde `ms-frontend/public/mapas/juliaca-calles.geojson` (5 340 calles recortadas de los datos de OpenStreetMap que ya tenía TrafiTrack). Los datos son ODbL, que permite uso comercial **con atribución** (ya aparece en el mapa). Se descarga una vez (~250 KB comprimido). El zoom está limitado (12–18) y el desplazamiento a la zona de Juliaca; las calles menores solo se dibujan al acercarse, para que sea liviano en celulares.

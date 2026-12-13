@@ -8,7 +8,7 @@ import { EmpresaService } from '../../services/empresa.service';
 import { MicroService } from '../../services/micro.service';
 import { RutaService } from '../../services/ruta.service';
 import { NotificacionService } from '../../services/notificacion.service';
-import { Apariencia, PALETA, PINTURAS, TIPOS, Pintura, TipoVehiculo, colorSeguro, svgFrontal, svgLateral, svgSuperior } from '../../vehiculo/vehiculo';
+import { Apariencia, PALETA, PINTURAS, TIPOS, Pintura, TipoVehiculo, colorSeguro, htmlMicro } from '../../vehiculo/vehiculo';
 
 @Component({
   selector: 'app-micro-page',
@@ -70,12 +70,9 @@ export class MicroPage implements OnInit {
     return this.rutas().find(r => r.id === this.form.getRawValue().rutaId)?.codigo ?? '';
   }
 
-  /** SVG propio, generado aqui con colores validados y texto escapado: seguro de insertar. */
-  html(svg: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(svg); }
-  lateral = (a: Apariencia, c: string) => this.html(svgLateral(a, c));
-  frontal = (a: Apariencia, c: string, l: string) => this.html(svgFrontal(a, c, l));
-  superior = (a: Apariencia, c: string) => this.html(svgSuperior(a, c, 90, 3.2, '#e8ecff'));
-  superiorChico = (a: Apariencia, c: string) => this.html(svgSuperior(a, c, 90, 1, '#e8ecff'));
+  /** HTML propio, generado aqui con colores validados y texto escapado: seguro de insertar. */
+  html(texto: string): SafeHtml { return this.sanitizer.bypassSecurityTrustHtml(texto); }
+  carrito = (a: Apariencia, c: string, escala = 1, etiqueta = '') => this.html(htmlMicro(a, c, { rumbo: 90, escala, etiqueta }));
 
   poner<K extends keyof ReturnType<typeof this.form.getRawValue>>(campo: K, valor: ReturnType<typeof this.form.getRawValue>[K]): void {
     this.form.patchValue({ [campo]: valor } as never);

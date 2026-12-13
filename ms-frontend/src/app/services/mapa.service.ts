@@ -40,6 +40,7 @@ export interface MicroEnVivo {
   lat: number;
   lon: number;
   velocidadKmh: number;
+  distanciaM?: number | null;   // al punto consultado
   senalHaceSeg: number;
 }
 

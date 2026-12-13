@@ -28,8 +28,8 @@ import java.util.List;
         name = "trafiqueishon.seed.enabled", havingValue = "true", matchIfMissing = true)
 public class CargaInicial implements ApplicationRunner {
 
-    private static final String[] COLORES = {"#e6194b", "#3cb44b", "#4363d8", "#f58231",
-            "#911eb4", "#008080", "#9a6324", "#800000"};
+    private static final String[] COLORES = {"#e11d48", "#059669", "#2563eb", "#d97706",
+            "#7c3aed", "#0891b2", "#db2777", "#65a30d"};   // paleta de TrafiTrack: se lee con texto blanco
 
     private final RutaRepository rutas;
     private final ParaderoRepository paraderos;

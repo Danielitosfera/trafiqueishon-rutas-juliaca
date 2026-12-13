@@ -84,12 +84,17 @@
       </div>
 
       <figure class="vista">
-        <figcaption>Vista previa</figcaption>
-        <div class="lateral" [innerHTML]="lateral(apariencia(), colorRuta())"></div>
-        <div class="fila">
-          <div class="frontal" [innerHTML]="frontal(apariencia(), colorRuta(), codigoRuta())"></div>
-          <div class="superior"><div [innerHTML]="superior(apariencia(), colorRuta())"></div><div class="real" [innerHTML]="superiorChico(apariencia(), colorRuta())"></div><small>En el mapa (ampliado y tamaño real)</small></div>
+        <figcaption>Así se verá en el mapa</figcaption>
+        <div class="escena">
+          <div class="grande" [innerHTML]="carrito(apariencia(), colorRuta(), 2.4, (apariencia().numeroLinea || codigoRuta() || 'L1') + ' · 18 km/h')"></div>
         </div>
+        <div class="escena tamanos">
+          <div [innerHTML]="carrito(apariencia(), colorRuta(), 1)"></div>
+          <div [innerHTML]="carrito(apariencia(), colorRuta(), 1.35)"></div>
+          <div [innerHTML]="carrito(apariencia(), colorRuta(), 1.6)"></div>
+          <small>según el zoom</small>
+        </div>
+        @if (apariencia().cartel) { <p class="cartel-prev">Cartel: <b>{{ apariencia().cartel }}</b></p> }
       </figure>
     </div>
 
@@ -113,7 +118,7 @@
       <tbody>
         @for (m of micros(); track m.id) {
           <tr>
-            <td class="miniatura" [innerHTML]="lateral(m.apariencia ?? { tipo: 'BUS', pintura: 'COMPLETO' }, colorRuta(m.rutaId, m.ruta))"></td>
+            <td class="miniatura" [innerHTML]="carrito(m.apariencia ?? { tipo: 'BUS', pintura: 'COMPLETO' }, colorRuta(m.rutaId, m.ruta), 1)"></td>
             <td><strong>{{ m.placa }}</strong>@if (m.apariencia?.cartel) { <small class="suave"> · {{ m.apariencia?.cartel }}</small> }</td>
             <td>{{ m.empresa }}</td>
             <td>{{ m.capacidad }}</td>

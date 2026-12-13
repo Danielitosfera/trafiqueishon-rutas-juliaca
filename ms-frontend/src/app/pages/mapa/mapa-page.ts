@@ -1,44 +1,39 @@
-import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { AfterViewInit, Component, OnDestroy, effect, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { AfterViewInit, Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { forkJoin, of } from 'rxjs';
 import { silencioso } from '../../interceptors/contexto';
-import { Eta, MapaService, ParadaDeRuta, Paradero, RutaCercana, Sentido } from '../../services/mapa.service';
+import { Eta, MapaService, MicroEnVivo, ParadaDeRuta, Paradero, RutaCercana, Sentido } from '../../services/mapa.service';
 import { NotificacionService } from '../../services/notificacion.service';
-import { TemaService } from '../../services/tema.service';
-import { APARIENCIA_BASE, Apariencia, colorSeguro, esc, svgSuperior } from '../../vehiculo/vehiculo';
+import { NOMBRE_TEMA, TemaService } from '../../services/tema.service';
+import { APARIENCIA_BASE, Apariencia, colorSeguro, esc, htmlMicro } from '../../vehiculo/vehiculo';
 
 type VerSentido = Sentido | 'AMBAS';
 
-/** Colores del mapa por tema (el oscuro es el de TrafiTrack). */
-const PALETAS = {
-  oscuro: { fondo: '#181825', borde: '#10111a', calles: { s: '#34364a', r: '#45475a', t: '#585b70', se: '#6c7086', p: '#7f849c', tr: '#9399b2' } },
-  claro: { fondo: '#eef0f4', borde: '#ffffff', calles: { s: '#e3e6ec', r: '#d3d8e0', t: '#bcc3ce', se: '#a7afbd', p: '#939cae', tr: '#7e889d' } }
-} as const;
-
+const CENTRO_JULIACA: L.LatLngTuple = [-15.4897, -70.1195]; // Terminal Terrestre
 /** Zona de Juliaca que cubre el archivo de calles: no se permite alejarse mas ni salirse de ella. */
 const LIMITES: L.LatLngBoundsExpression = [[-15.58, -70.24], [-15.42, -70.06]];
 const ZOOM_MIN = 12, ZOOM_MAX = 18;
 
-/** Aclara el color de una ruta para que se lea sobre el fondo oscuro (luminosidad minima 62 %). */
-export function claro(hex: string | undefined): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
-  if (!m) return '#cdd6f4';
-  const n = parseInt(m[1], 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let h = 0;
-  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  const l = (max + min) / 2;
-  const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-  return `hsl(${Math.round(((h * 60) + 360) % 360)}, ${Math.round(Math.max(sat, 0.6) * 100)}%, ${Math.round(Math.max(l, 0.62) * 100)}%)`;
-}
-const CENTRO_JULIACA: L.LatLngTuple = [-15.4897, -70.1195]; // Terminal Terrestre
+/** Calles pintadas igual que en la web de TrafiTrack: avenidas naranjas con resplandor, calles de barrio gris azulado. */
+const CALLES = {
+  oscuro: {
+    principal: { trunk: '#ffb020', primary: '#ffb020', secondary: '#f59e0b' }, brillo: '#ffb020', brilloOp: 0.13,
+    barrio: { tertiary: '#aab4c5', residential: '#8693a8' }, menor: '#4a5568', menorOp: 0.8
+  },
+  claro: {
+    principal: { trunk: '#f59e0b', primary: '#f59e0b', secondary: '#fbbf24' }, brillo: '#f59e0b', brilloOp: 0.16,
+    barrio: { tertiary: '#aeb8c8', residential: '#c3cbd8' }, menor: '#d5dbe5', menorOp: 0.9
+  }
+} as const;
+const PRINCIPALES = new Set(['trunk', 'trunk_link', 'motorway', 'motorway_link', 'primary', 'primary_link', 'secondary', 'secondary_link']);
+const BARRIO = new Set(['residential', 'tertiary', 'tertiary_link']);
 
 @Component({
   selector: 'app-mapa-page',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, RouterLink],
   templateUrl: './mapa-page.html',
   styleUrl: './mapa-page.css'
 })
@@ -47,23 +42,8 @@ export class MapaPage implements AfterViewInit, OnDestroy {
   private readonly service = inject(MapaService);
   private readonly notificacion = inject(NotificacionService);
   protected readonly temaService = inject(TemaService);
+  protected readonly nombreTema = NOMBRE_TEMA;
 
-  readonly claro = (hex?: string) => (this.temaService.tema() === 'oscuro' ? claro(hex) : hex ?? '#555');
-  readonly fondoMapa = () => PALETAS[this.temaService.tema()];
-  private apariencias: Record<string, Apariencia> = {};
-  private vuelta = 0;
-  private animando = 0;
-  private readonly enMovimiento = new Map<string, { desde: L.LatLngTuple; hasta: L.LatLngTuple; t0: number }>();
-
-  constructor() {
-    effect(() => {
-      this.temaService.tema();
-      if (this.mapa) this.aplicarTema();
-    });
-  }
-
-  /** Minutos redondeados (minimo 1) para la tarjeta grande del tiempo de llegada. */
-  minutos(seg: number): number { return Math.max(1, Math.round(seg / 60)); }
   readonly cercanas = signal<RutaCercana[]>([]);
   readonly seleccionada = signal<number | null>(null);
   readonly sentido = signal<VerSentido>('AMBAS');
@@ -72,106 +52,76 @@ export class MapaPage implements AfterViewInit, OnDestroy {
   /** Para la ruta elegida: la parada mas cercana al pasajero y cuanto falta para cada micro, por sentido. */
   readonly etas = signal<{ sentido: Sentido; parada: string; metros: number; eta: Eta }[]>([]);
   readonly sinSenal = signal(false);
-  /** Color de la ruta elegida (para numerar sus paraderos). */
-  readonly rutaColor = () => this.cercanas().find(c => c.ruta.id === this.seleccionada())?.ruta.color;
+  readonly conSenal = signal(false);
+  readonly busqueda = signal('');
+  readonly panelAbierto = signal(true);
+  readonly menu = signal(false);
+  /** Micros en vivo de las rutas cercanas (de la ultima consulta). */
+  readonly vivos = signal<MicroEnVivo[]>([]);
+  readonly ubicacion = signal<{ tipo: 'ok' | 'warn' | 'err'; texto: string }>({ tipo: 'warn', texto: 'Toca el mapa para fijar dónde estás' });
+  readonly aviso = signal('');
+
+  /** Rutas que coinciden con lo escrito en el buscador (codigo, nombre o un paradero no se busca: solo codigo y nombre). */
+  readonly lista = computed(() => {
+    const q = sinTildes(this.busqueda().trim());
+    return this.cercanas().filter(c => !q || sinTildes(`${c.ruta.codigo} ${c.ruta.nombre}`).includes(q));
+  });
+  readonly enRuta = computed(() => this.vivos().length);
+  readonly porRuta = computed(() => {
+    const m = new Map<number, number>();
+    this.vivos().forEach(v => m.set(v.rutaId, (m.get(v.rutaId) ?? 0) + 1));
+    return m;
+  });
+  /** La micro (de las rutas cercanas) que esta mas cerca del punto del pasajero. */
+  readonly masCercano = computed(() => {
+    const v = [...this.vivos()].sort((a, b) => (a.distanciaM ?? 1e9) - (b.distanciaM ?? 1e9))[0];
+    if (!v) return null;
+    const ruta = this.cercanas().find(c => c.ruta.id === v.rutaId)?.ruta;
+    const vel = Math.max(v.velocidadKmh || 0, 12);
+    return { micro: v, ruta, min: Math.max(1, Math.round(((v.distanciaM ?? 0) / 1000 / vel) * 60)) };
+  });
+  readonly rutaElegida = computed(() => this.cercanas().find(c => c.ruta.id === this.seleccionada()) ?? null);
 
   private mapa!: L.Map;
   private readonly capaRutas = L.layerGroup();
   private readonly capaParadas = L.layerGroup();
   private readonly capaOrigen = L.layerGroup();
   private readonly capaMicros = L.layerGroup();
-  private capasCalles: { clave: string; minZoom: number; linea: L.GeoJSON; hueco: L.GeoJSON | null }[] = [];
+  private capasCalles: { clave: 'menor' | 'barrio' | 'brillo' | 'principal'; minZoom: number; capa: L.GeoJSON }[] = [];
   private readonly microsEnMapa = new Map<string, L.Marker>();
+  private readonly enMovimiento = new Map<string, { desde: L.LatLngTuple; hasta: L.LatLngTuple; t0: number }>();
+  private apariencias: Record<string, Apariencia> = {};
+  private vuelta = 0;
+  private animando = 0;
   private temporizador?: ReturnType<typeof setInterval>;
   private paradasPorSentido: Partial<Record<Sentido, ParadaDeRuta[]>> = {};
   private origen: L.LatLngTuple = CENTRO_JULIACA;
+  private circuloPrecision?: L.Circle;
+
+  constructor() {
+    effect(() => {
+      this.temaService.tema();
+      if (this.mapa) this.aplicarTema();
+    });
+  }
 
   ngAfterViewInit(): void {
     this.mapa = L.map('mapa', {
-      preferCanvas: true, minZoom: ZOOM_MIN, maxZoom: ZOOM_MAX, maxBounds: LIMITES, maxBoundsViscosity: 1, zoomSnap: 0.5
+      preferCanvas: true, minZoom: ZOOM_MIN, maxZoom: ZOOM_MAX, maxBounds: LIMITES, maxBoundsViscosity: 1, zoomControl: false, zoomSnap: 0.5
     }).setView(CENTRO_JULIACA, 14);
-    this.mapa.getContainer().style.background = this.fondoMapa().fondo;
-    this.mapa.attributionControl.setPrefix(false).addAttribution('Calles: © colaboradores de OpenStreetMap (ODbL)');
+    L.control.zoom({ position: 'topright' }).addTo(this.mapa);
+    this.mapa.attributionControl.setPrefix(false).addAttribution('Calles © colaboradores de OpenStreetMap (ODbL)');
     this.cargarCalles();
-    this.capaRutas.addTo(this.mapa);
-    this.capaParadas.addTo(this.mapa);
-    this.capaOrigen.addTo(this.mapa);
-    this.capaMicros.addTo(this.mapa);
+    [this.capaRutas, this.capaParadas, this.capaOrigen, this.capaMicros].forEach(c => c.addTo(this.mapa));
     this.mapa.on('click', (e: L.LeafletMouseEvent) => this.fijarOrigen([e.latlng.lat, e.latlng.lng]));
-    this.fijarOrigen(CENTRO_JULIACA);
+    this.mapa.on('zoomend', () => { this.estiloCalles(); this.reiniciarMicros(); });
+    this.fijarOrigen(CENTRO_JULIACA, false, false);
     this.service.apariencias().subscribe({ next: a => (this.apariencias = a), error: () => undefined });
-    this.mapa.on('zoomend', () => this.reiniciarMicros());
     this.temporizador = setInterval(() => {
       if (document.hidden) return;                     // pestana oculta: no gastar red ni bateria
       if (++this.vuelta % 10 === 0) this.service.apariencias().subscribe({ next: a => (this.apariencias = a), error: () => undefined });
       this.actualizarVivo();
     }, 3000);
-  }
-
-  /**
-   * Calles de Juliaca desde un archivo propio (una sola descarga, sin servidor de mosaicos de terceros).
-   * Estilo de TrafiTrack: calles finas por jerarquia y avenidas como linea doble con hueco.
-   * Para que sea liviano en celulares, las calles menores solo se dibujan al acercarse.
-   */
-  private cargarCalles(): void {
-    const grupos = [
-      { hw: ['service', 'pedestrian'], clave: 's', avenida: false, minZoom: 16 },
-      { hw: ['residential', 'unclassified', 'living_street', 'road'], clave: 'r', avenida: false, minZoom: 14 },
-      { hw: ['tertiary', 'tertiary_link'], clave: 't', avenida: false, minZoom: 13 },
-      { hw: ['secondary', 'secondary_link'], clave: 'se', avenida: true, minZoom: 0 },
-      { hw: ['primary', 'primary_link'], clave: 'p', avenida: true, minZoom: 0 },
-      { hw: ['trunk', 'trunk_link', 'motorway', 'motorway_link'], clave: 'tr', avenida: true, minZoom: 0 }
-    ] as const;
-    this.http.get<GeoJSON.FeatureCollection>('mapas/juliaca-calles.geojson', { context: silencioso() }).subscribe({
-      next: datos => {
-        this.capasCalles = grupos.map(g => {
-          const subconjunto = {
-            type: 'FeatureCollection',
-            features: datos.features.filter(f => (g.hw as readonly string[]).includes((f.properties as { h: string }).h))
-          } as GeoJSON.FeatureCollection;
-          const opciones = { interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6 } as L.GeoJSONOptions;
-          return {
-            clave: g.clave, minZoom: g.minZoom,
-            linea: L.geoJSON(subconjunto, { ...opciones, style: { color: '#888' } }),
-            hueco: g.avenida ? L.geoJSON(subconjunto, { ...opciones, style: { color: '#000' } }) : null
-          };
-        });
-        this.mapa.on('zoomend', () => this.estiloCalles());
-        this.estiloCalles();
-      },
-      error: () => this.notificacion.error('No se pudo cargar el mapa de calles')
-    });
-  }
-
-  private estiloCalles(): void {
-    const z = this.mapa.getZoom();
-    const pal = this.fondoMapa();
-    const total = z >= 16 ? 7 : z >= 15 ? 5.5 : z >= 14 ? 3.8 : 2.4;
-    const hueco = z >= 15 ? 2.6 : z >= 14 ? 1.3 : 0;
-    const fina = z >= 16 ? 1.8 : z >= 15 ? 1.4 : 1;
-    this.capasCalles.forEach(({ clave, minZoom, linea, hueco: h }) => {
-      const visible = z >= minZoom;
-      for (const capa of h ? [linea, h] : [linea]) {
-        if (visible && !this.mapa.hasLayer(capa)) capa.addTo(this.mapa);
-        if (!visible && this.mapa.hasLayer(capa)) capa.remove();
-      }
-      linea.setStyle({ color: pal.calles[clave as keyof typeof pal.calles], weight: h ? total : fina, opacity: 1 });
-      h?.setStyle({ color: pal.fondo, weight: hueco, opacity: hueco ? 1 : 0 });
-    });
-    this.alFrente();
-  }
-
-  /** Las rutas, paraderos y tu punto siempre por encima de las calles. */
-  private alFrente(): void {
-    [this.capaRutas, this.capaParadas, this.capaOrigen].forEach(g => g.eachLayer(l => (l as L.Path).bringToFront?.()));
-  }
-
-  /** Cambio de tema claro/oscuro: se repinta todo con la otra paleta. */
-  private aplicarTema(): void {
-    this.mapa.getContainer().style.background = this.fondoMapa().fondo;
-    this.estiloCalles();
-    this.dibujar(false);
-    this.reiniciarMicros();
   }
 
   ngOnDestroy(): void {
@@ -180,18 +130,80 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     this.mapa?.remove();
   }
 
+  // ---------------------------------------------------------------- calles
+
+  /** Calles de Juliaca desde un archivo propio (una sola descarga, sin servidor de mosaicos de terceros). */
+  private cargarCalles(): void {
+    this.http.get<GeoJSON.FeatureCollection>('mapas/juliaca-calles.geojson', { context: silencioso() }).subscribe({
+      next: datos => {
+        const por = (f: (h: string) => boolean) => ({
+          type: 'FeatureCollection',
+          features: datos.features.filter(x => f((x.properties as { h: string }).h))
+        }) as GeoJSON.FeatureCollection;
+        const crear = (fc: GeoJSON.FeatureCollection) =>
+          L.geoJSON(fc, { interactive: false, smoothFactor: 1.5, lineCap: 'round', lineJoin: 'round', style: { weight: 1 } } as L.GeoJSONOptions);
+        const principales = por(h => PRINCIPALES.has(h));
+        this.capasCalles = [
+          { clave: 'menor', minZoom: 15, capa: crear(por(h => !PRINCIPALES.has(h) && !BARRIO.has(h))) },
+          { clave: 'barrio', minZoom: 12, capa: crear(por(h => BARRIO.has(h))) },
+          { clave: 'brillo', minZoom: 0, capa: crear(principales) },       // resplandor bajo las avenidas
+          { clave: 'principal', minZoom: 0, capa: crear(principales) }
+        ];
+        this.estiloCalles();
+      },
+      error: () => this.notificacion.error('No se pudo cargar el mapa de calles')
+    });
+  }
+
+  /** Colores y grosores segun el tema y el zoom; las calles menores solo se dibujan al acercarse (liviano en celulares). */
+  private estiloCalles(): void {
+    if (!this.mapa || !this.capasCalles.length) return;
+    const z = this.mapa.getZoom();
+    const k = z <= 13 ? 0.8 : z <= 14 ? 1 : z <= 15 ? 1.2 : z <= 16 ? 1.5 : 2;
+    const pal = this.temaService.mapaOscuro() ? CALLES.oscuro : CALLES.claro;
+    for (const { clave, minZoom, capa } of this.capasCalles) {
+      const visible = z >= minZoom;
+      if (visible && !this.mapa.hasLayer(capa)) capa.addTo(this.mapa);
+      if (!visible && this.mapa.hasLayer(capa)) capa.remove();
+      capa.setStyle(f => {
+        const h = (f?.properties as { h: string } | undefined)?.h ?? '';
+        const nombre = h.replace(/_link$/, '') as 'trunk' | 'primary' | 'secondary' | 'tertiary' | 'residential';
+        if (clave === 'brillo') return { color: pal.brillo, weight: 11 * k, opacity: pal.brilloOp };
+        if (clave === 'principal') return { color: (pal.principal as Record<string, string>)[nombre] ?? '#f59e0b', weight: 4 * k, opacity: 1 };
+        if (clave === 'barrio') return { color: (pal.barrio as Record<string, string>)[nombre] ?? '#8693a8', weight: 2 * k, opacity: 0.9 };
+        return { color: pal.menor, weight: 1 * k, opacity: pal.menorOp };
+      });
+    }
+    this.alFrente();
+  }
+
+  /** Las rutas, paraderos y tu punto siempre por encima de las calles. */
+  private alFrente(): void {
+    [this.capaRutas, this.capaParadas, this.capaOrigen].forEach(g => g.eachLayer(l => (l as L.Path).bringToFront?.()));
+  }
+
+  private aplicarTema(): void {
+    this.estiloCalles();
+    this.dibujar(false);
+    this.reiniciarMicros();
+  }
+
+  // ---------------------------------------------------------------- ubicacion y busqueda de rutas
+
   miUbicacion(): void {
     if (!navigator.geolocation) {
-      this.notificacion.error('Tu navegador no permite obtener la ubicación');
+      this.ubicacion.set({ tipo: 'err', texto: 'Tu navegador no permite obtener la ubicación' });
       return;
     }
+    this.ubicacion.set({ tipo: 'warn', texto: 'Buscando tu ubicación…' });
     navigator.geolocation.getCurrentPosition(
-      p => this.fijarOrigen([p.coords.latitude, p.coords.longitude], true),
-      () => this.notificacion.error('No se pudo obtener tu ubicación; toca el mapa para elegir un punto')
+      p => this.fijarOrigen([p.coords.latitude, p.coords.longitude], true, true, p.coords.accuracy),
+      () => this.ubicacion.set({ tipo: 'err', texto: 'No se pudo obtener tu ubicación; toca el mapa para elegir un punto' }),
+      { enableHighAccuracy: true, timeout: 10000 }
     );
   }
 
-  fijarOrigen(punto: L.LatLngTuple, centrar = false): void {
+  fijarOrigen(punto: L.LatLngTuple, centrar = false, fijado = true, precision?: number): void {
     this.origen = punto;
     this.seleccionada.set(null);
     this.sentido.set('AMBAS');
@@ -200,10 +212,19 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     this.paradasPorSentido = {};
     this.capaParadas.clearLayers();
     this.capaOrigen.clearLayers();
-    L.circleMarker(punto, { radius: 9, color: '#10111a', weight: 3, fillColor: '#89b4fa', fillOpacity: 1 })
-      .bindTooltip('Tu punto').addTo(this.capaOrigen);
-    L.circle(punto, { radius: 300, color: '#89b4fa', weight: 1, dashArray: '4 6', fillOpacity: 0.04, interactive: false })
-      .addTo(this.capaOrigen);
+    this.circuloPrecision = undefined;
+    L.marker(punto, {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: '', html: '<div class="yo-pt"></div>', iconSize: [16, 16], iconAnchor: [8, 8] })
+    }).addTo(this.capaOrigen);
+    if (precision) {
+      this.circuloPrecision = L.circle(punto, { radius: precision, interactive: false, weight: 1, color: '#2563eb', fillOpacity: 0.08 }).addTo(this.capaOrigen);
+    }
+    if (fijado) {
+      this.ubicacion.set(precision
+        ? { tipo: 'ok', texto: `Ubicación activa · precisión ±${Math.round(precision)} m` }
+        : { tipo: 'ok', texto: 'Punto fijado en el mapa · toca otro lugar para cambiarlo' });
+    }
     if (centrar) this.mapa.setView(punto, 15);
 
     this.buscando.set(true);
@@ -223,18 +244,31 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     });
   }
 
+  // ---------------------------------------------------------------- seleccion de ruta
+
   elegir(rutaId: number | null): void {
     this.seleccionada.set(rutaId === this.seleccionada() ? null : rutaId);
+    this.sentido.set('AMBAS');
     this.capaMicros.clearLayers();
     this.microsEnMapa.clear();
     this.enMovimiento.clear();
-    this.sentido.set('AMBAS');
     this.refrescar();
   }
 
   cambiarSentido(s: VerSentido): void {
     this.sentido.set(s);
     this.refrescar();
+  }
+
+  irAMicro(m: MicroEnVivo): void {
+    this.mapa.setView([m.lat, m.lon], Math.max(this.mapa.getZoom(), 16));
+  }
+
+  irAlCercano(): void {
+    const c = this.masCercano();
+    if (!c) return;
+    if (this.seleccionada() !== c.micro.rutaId) this.elegir(c.micro.rutaId);
+    this.irAMicro(c.micro);
   }
 
   private refrescar(): void {
@@ -257,31 +291,38 @@ export class MapaPage implements AfterViewInit, OnDestroy {
         this.paradasPorSentido = { IDA, VUELTA };
         const mostrada = this.sentido() === 'VUELTA' ? VUELTA : IDA;
         this.paraderos.set(mostrada);
-        const color = this.claro(this.cercanas().find(c => c.ruta.id === id)?.ruta.color);
+        const color = colorSeguro(this.rutaElegida()?.ruta.color);
         mostrada.forEach(p =>
           L.marker([p.paradero.lat, p.paradero.lon], {
+            keyboard: false,
             icon: L.divIcon({
-              className: 'parada-num',
-              html: `<span style="background:${colorSeguro(color)}">${p.orden}</span>`,
-              iconSize: [22, 22]
+              className: '',
+              html: `<div class="parada" style="--c:${color}">${p.orden}</div>`,
+              iconSize: [22, 22], iconAnchor: [11, 11]
             })
           }).bindTooltip(esc(p.paradero.nombre)).addTo(this.capaParadas)
         );
+        this.alFrente();
         this.actualizarVivo();
       }
     });
   }
 
+  // ---------------------------------------------------------------- micros en vivo
+
   /** Cada 3 s: micros en vivo de las rutas visibles y, si hay una ruta elegida, el tiempo de llegada a su parada mas cercana. */
   private actualizarVivo(): void {
     if (!this.mapa) return;
     const elegida = this.seleccionada();
-    const color = new Map(this.cercanas().map(c => [c.ruta.id!, this.claro(c.ruta.color)]));
+    const colores = new Map(this.cercanas().map(c => [c.ruta.id!, colorSeguro(c.ruta.color)]));
     this.service.microsCerca(this.origen[0], this.origen[1], 3500).subscribe({
       next: micros => {
         this.sinSenal.set(false);
-        const visibles = micros
-          .filter(m => color.has(m.rutaId) && (elegida === null || m.rutaId === elegida))
+        this.conSenal.set(true);
+        const deRutas = micros.filter(m => colores.has(m.rutaId));
+        this.vivos.set(deRutas);
+        const visibles = deRutas
+          .filter(m => elegida === null || m.rutaId === elegida)
           .filter(m => this.sentido() === 'AMBAS' || m.sentido === this.sentido());
         const vigentes = new Set(visibles.map(m => m.placa));
         for (const [placa, marcador] of this.microsEnMapa) {
@@ -289,31 +330,27 @@ export class MapaPage implements AfterViewInit, OnDestroy {
         }
         visibles.forEach(m => {
           const ap = this.apariencias[m.placa] ?? APARIENCIA_BASE;
-          const colorRuta = color.get(m.rutaId)!;
           const rumbo = this.rumbo(m);
-          const linea = (ap.numeroLinea || this.cercanas().find(c => c.ruta.id === m.rutaId)?.ruta.codigo || '').slice(0, 5);
-          const texto = `${m.placa} · línea ${linea} · ${m.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${Math.round(m.velocidadKmh)} km/h`;
+          const codigo = this.cercanas().find(c => c.ruta.id === m.rutaId)?.ruta.codigo ?? '';
+          const linea = (ap.numeroLinea || codigo).slice(0, 6);
+          const texto = `${m.placa} · línea ${linea}${ap.cartel ? ' · ' + ap.cartel : ''} · ${m.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${Math.round(m.velocidadKmh)} km/h`;
+          const html = this.htmlDeMicro(ap, colores.get(m.rutaId)!, rumbo, `${linea} · ${Math.round(m.velocidadKmh)} km/h`);
           const existente = this.microsEnMapa.get(m.placa);
           if (existente) {
             existente.setTooltipContent(esc(texto));
-            existente.getElement()?.querySelector<SVGElement>('.giro')?.style.setProperty('transform', `rotate(${rumbo - 90}deg)`);
+            existente.getElement()?.replaceChildren(...this.nodosDe(html));
             this.enMovimiento.set(m.placa, { desde: [existente.getLatLng().lat, existente.getLatLng().lng], hasta: [m.lat, m.lon], t0: performance.now() });
             return;
           }
-          const textoNum = this.temaService.tema() === 'oscuro' ? '#10111a' : '#ffffff';
           const marcador = L.marker([m.lat, m.lon], {
-            icon: L.divIcon({
-              className: 'micro-vivo',
-              html: `<div class="carro">${svgSuperior(ap, colorRuta, rumbo, this.escalaMicro(), this.temaService.tema() === 'oscuro' ? '#e8ecff' : '#10111a')}${this.mostrarNumero() ? `<b class="num" style="background:${colorSeguro(colorRuta)};color:${textoNum}">${esc(linea)}</b>` : ''}</div>`,
-              iconSize: [60, 60],
-              iconAnchor: [30, 30]
-            })
+            keyboard: false,
+            icon: L.divIcon({ className: 'micro-vivo', html, iconSize: [40, 40], iconAnchor: [20, 20] })
           }).bindTooltip(esc(texto)).addTo(this.capaMicros);
           this.microsEnMapa.set(m.placa, marcador);
         });
         this.moverSuave();
       },
-      error: () => this.sinSenal.set(true)
+      error: () => { this.sinSenal.set(true); this.conSenal.set(false); }
     });
 
     if (elegida === null) return;
@@ -338,21 +375,24 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Tamano del carrito segun el zoom (se ve mas grande al acercarse). */
-  private escalaMicro(): number {
+  /** El carrito cambia de tamano con el zoom; la etiqueta (linea y velocidad) solo de cerca o con una ruta elegida. */
+  private htmlDeMicro(ap: Apariencia, color: string, rumbo: number, etiqueta: string): string {
     const z = this.mapa.getZoom();
-    return z <= 13 ? 0.9 : z <= 14 ? 1.1 : z <= 15 ? 1.35 : z <= 16 ? 1.7 : 2.1;
+    const escala = z <= 13 ? 0.85 : z <= 14 ? 1 : z <= 15 ? 1.15 : z <= 16 ? 1.35 : 1.6;
+    const conEtiqueta = z >= 15 || this.seleccionada() !== null;
+    return htmlMicro(ap, color, { rumbo, escala, etiqueta: conEtiqueta ? etiqueta : '' });
   }
 
-  /** El numero de linea junto al carrito solo se muestra de cerca o con una ruta elegida (si no, tapa el mapa). */
-  private mostrarNumero(): boolean {
-    return this.mapa.getZoom() >= 15 || this.seleccionada() !== null;
+  private nodosDe(html: string): Node[] {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    return Array.from(t.content.childNodes);
   }
 
   /** Rumbo (grados desde el norte) segun el tramo de la ruta donde esta la micro: estable y correcto desde el primer cuadro. */
   private rumbo(m: { rutaId: number; sentido: Sentido; lat: number; lon: number }): number {
     const puntos = this.cercanas().find(c => c.ruta.id === m.rutaId)?.trazados.find(t => t.sentido === m.sentido)?.puntos;
-    if (!puntos || puntos.length < 2) return 0;
+    if (!puntos || puntos.length < 2) return 90;
     let mejor = 0, dMin = Infinity;
     puntos.forEach((p, i) => {
       const d = (p[0] - m.lat) ** 2 + (p[1] - m.lon) ** 2;
@@ -401,59 +441,73 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     this.service.paraderosCercanos(this.origen[0], this.origen[1], 300).subscribe({
       next: (lista: Paradero[]) =>
         lista.forEach(p =>
-          L.circleMarker([p.lat, p.lon], { radius: 6, color: '#10111a', weight: 2.5, fillColor: '#cdd6f4', fillOpacity: 1 })
-            .bindTooltip(esc(`${p.nombre} · ${Math.round(p.distanciaM ?? 0)} m`)).addTo(this.capaParadas)
+          L.marker([p.lat, p.lon], {
+            keyboard: false,
+            icon: L.divIcon({ className: '', html: '<div class="parada chica"></div>', iconSize: [14, 14], iconAnchor: [7, 7] })
+          }).bindTooltip(esc(`${p.nombre} · ${Math.round(p.distanciaM ?? 0)} m`)).addTo(this.capaParadas)
         )
     });
   }
 
-  /** Dibuja las rutas visibles: si hay una elegida, solo esa; ida continua, vuelta punteada, con flechas de dirección. */
+  // ---------------------------------------------------------------- dibujo de rutas
+
   private dibujar(ajustar: boolean): void {
     this.capaRutas.clearLayers();
     const elegida = this.seleccionada();
     const visibles = this.cercanas().filter(c => elegida === null || c.ruta.id === elegida);
     const bounds = L.latLngBounds([]);
-    const borde = this.fondoMapa().borde;
-    const grosor = elegida === null ? 4.5 : 6;
-    const trazos = visibles.flatMap(c =>
-      c.trazados.filter(t => this.sentido() === 'AMBAS' || t.sentido === this.sentido()).map(t => ({ c, t, color: this.claro(c.ruta.color) })));
+    const grosor = elegida === null ? 5 : 6;
     const ambos = this.sentido() === 'AMBAS';
-    // 1) todos los bordes primero, para que la vuelta no tape la ida cuando comparten calle
+    const trazos = visibles.flatMap(c =>
+      c.trazados.filter(t => ambos || t.sentido === this.sentido()).map(t => ({ c, t, color: colorSeguro(c.ruta.color) })));
+    // 1) todos los bordes blancos primero, para que la vuelta no tape la ida cuando comparten calle
     for (const { t } of trazos) {
-      L.polyline(t.puntos, { color: borde, weight: grosor + 3.5, opacity: 0.92, lineCap: 'round', interactive: false }).addTo(this.capaRutas);
+      L.polyline(t.puntos, { color: '#ffffff', weight: grosor + 4, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(this.capaRutas);
     }
     // 2) la ida va continua; la vuelta, punteada (si se ven juntas, como trazo fino encima de la ida)
-    for (const { c, t, color } of trazos.sort((x, y) => (x.t.sentido === 'IDA' ? -1 : 1) - (y.t.sentido === 'IDA' ? -1 : 1))) {
+    const orden = [...trazos].sort((x, y) => (x.t.sentido === 'IDA' ? -1 : 1) - (y.t.sentido === 'IDA' ? -1 : 1));
+    for (const { c, t, color } of orden) {
       const encima = ambos && t.sentido === 'VUELTA';
       const linea = L.polyline(t.puntos, {
-        color: encima ? borde : color,
-        weight: encima ? Math.max(2, grosor - 2.5) : grosor,
-        opacity: encima ? 0.8 : 1,
+        color: encima ? '#ffffff' : color,
+        weight: encima ? Math.max(2, grosor - 3) : grosor,
+        opacity: encima ? 0.85 : 1,
         lineCap: encima ? 'butt' : 'round',
         lineJoin: 'round',
-        dashArray: t.sentido === 'VUELTA' ? '9 9' : undefined
+        dashArray: t.sentido === 'VUELTA' ? '8 10' : undefined
       }).bindTooltip(esc(`${c.ruta.codigo} · ${t.sentido === 'IDA' ? 'ida' : 'vuelta'}`)).addTo(this.capaRutas);
       bounds.extend(linea.getBounds());
       if (!encima) this.flechas(t.puntos, color);
     }
-    if (ajustar && bounds.isValid()) this.mapa.fitBounds(bounds.pad(0.1), { maxZoom: 16 });
+    if (ajustar && bounds.isValid()) this.mapa.fitBounds(bounds.pad(0.12), { maxZoom: 16, paddingTopLeft: [this.panelAbierto() && window.innerWidth > 760 ? 400 : 0, 0] });
     this.alFrente();
   }
 
+  /** Flecha de sentido cada ~450 m, como en TrafiTrack. */
   private flechas(puntos: [number, number][], color: string): void {
-    const paso = Math.max(1, Math.floor(puntos.length / 5));
-    for (let i = paso; i < puntos.length - 1; i += paso) {
-      const [a, b] = [puntos[i], puntos[i + 1]];
+    let acum = 0, proxima = 250;
+    for (let i = 1; i < puntos.length; i++) {
+      acum += L.latLng(puntos[i - 1]).distanceTo(puntos[i]);
+      if (acum < proxima) continue;
+      proxima = acum + 450;
+      const [a, b] = [puntos[i - 1], puntos[i]];
       const dLon = (b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180);
-      const rumbo = (Math.atan2(dLon, b[0] - a[0]) * 180) / Math.PI; // grados desde el norte
-      L.marker(a, {
-        interactive: false,
-        icon: L.divIcon({
-          className: 'flecha',
-          html: `<span style="color:${colorSeguro(color)};transform:rotate(${rumbo - 90}deg)">➤</span>`,
-          iconSize: [16, 16]
-        })
+      const rumbo = Math.round((Math.atan2(dLon, b[0] - a[0]) * 180) / Math.PI);
+      L.marker(b, {
+        interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'flecha', iconSize: [12, 12], iconAnchor: [6, 6], html: `<div style="--c:${colorSeguro(color)};transform:rotate(${rumbo}deg)">▲</div>` })
       }).addTo(this.capaRutas);
     }
   }
+
+  // ---------------------------------------------------------------- utilidades de la plantilla
+
+  minutos(seg: number): number { return Math.max(1, Math.round(seg / 60)); }
+  numero(codigo?: string): string { return (codigo ?? '').replace(/^L/i, ''); }
+  color(hex?: string): string { return colorSeguro(hex); }
+  microsDe(rutaId: number): MicroEnVivo[] {
+    return this.vivos().filter(v => v.rutaId === rutaId && (this.sentido() === 'AMBAS' || v.sentido === this.sentido()));
+  }
 }
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

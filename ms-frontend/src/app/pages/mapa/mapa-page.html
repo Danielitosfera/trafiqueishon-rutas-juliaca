@@ -1,85 +1,117 @@
-<div class="mapa-layout">
-  <div class="mapa-caja">
-    <div id="mapa" class="mapa"></div>
+<div class="mapa-layout" [class.cerrado]="!panelAbierto()">
+  <div id="mapa" class="mapa"></div>
 
-    <div class="leyenda-flotante" aria-label="Leyenda del mapa">
-      <span><i class="trazo"></i> Ida</span>
-      <span><i class="trazo punteado"></i> Vuelta</span>
-      <span><i class="punto"></i> Tu punto</span>
-      <span><i class="parada"></i> Paradero</span>
-    </div>
-    @if (sinSenal()) { <div class="sin-senal">Sin señal del seguimiento en vivo</div> }
+  <div class="estado" [class.ok]="conSenal()" role="status">
+    <i></i><span>{{ conSenal() ? 'En vivo' : sinSenal() ? 'Sin señal' : 'Conectando…' }}</span>
   </div>
 
+  <button class="abrir" type="button" (click)="panelAbierto.set(true)" aria-label="Mostrar líneas y micros">
+    <span class="logo"><svg viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="#2563eb"/><circle cx="10.5" cy="19" r="1.8" fill="#2563eb"/><circle cx="21.5" cy="19" r="1.8" fill="#2563eb"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
+    Líneas
+  </button>
+
+  <button class="fab" type="button" (click)="miUbicacion()" title="Mi ubicación" aria-label="Mi ubicación">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+  </button>
+
   <aside class="panel">
-    <header class="panel-cab">
-      <div>
-        <h1>¿Mi micro va a pasar?</h1>
-        <p class="ayuda">Toca el mapa donde estás y mira las 5 rutas más cercanas.</p>
-      </div>
-      <button class="ubicacion" (click)="miUbicacion()" title="Usar mi ubicación">📍 Mi ubicación</button>
-    </header>
-
-    @if (seleccionada() === null) {
-      <h2 class="titulo-seccion">Rutas cercanas @if (buscando()) { <small>buscando…</small> }</h2>
-      <ul class="rutas">
-        @for (c of cercanas(); track c.ruta.id) {
-          <li (click)="elegir(c.ruta.id!)" tabindex="0" (keydown.enter)="elegir(c.ruta.id!)">
-            <span class="insignia" [style.background]="claro(c.ruta.color)">{{ c.ruta.codigo }}</span>
-            <div class="datos">
-              <strong>{{ c.ruta.nombre }}</strong>
-              <small>a {{ c.distanciaM | number: '1.0-0' }} m de ti</small>
-            </div>
-            <span class="flecha-ir" aria-hidden="true">›</span>
-          </li>
-        } @empty {
-          @if (!buscando()) { <li class="vacio">No hay rutas cercanas a este punto</li> }
-        }
-      </ul>
-    } @else {
-      @for (c of cercanas(); track c.ruta.id) {
-        @if (c.ruta.id === seleccionada()) {
-          <div class="ruta-elegida">
-            <button class="volver secundario" (click)="elegir(null)">‹ Todas</button>
-            <span class="insignia" [style.background]="claro(c.ruta.color)">{{ c.ruta.codigo }}</span>
-            <strong>{{ c.ruta.nombre }}</strong>
-          </div>
-        }
-      }
-
-      <div class="segmentos" role="group" aria-label="Sentido">
-        <button [class.activo]="sentido() === 'AMBAS'" (click)="cambiarSentido('AMBAS')">Ida y vuelta</button>
-        <button [class.activo]="sentido() === 'IDA'" (click)="cambiarSentido('IDA')">Ida</button>
-        <button [class.activo]="sentido() === 'VUELTA'" (click)="cambiarSentido('VUELTA')">Vuelta</button>
+    <div class="cab">
+      <div class="marca">
+        <span class="logo"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="#2563eb"/><circle cx="10.5" cy="19" r="1.8" fill="#2563eb"/><circle cx="21.5" cy="19" r="1.8" fill="#2563eb"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
+        <div><h1>Trafiqueishon</h1><small>Micros en vivo · Juliaca</small></div>
+        <button class="icb" type="button" (click)="menu.set(!menu())" title="Administración y tema" aria-label="Menú" [class.on]="menu()">⋯</button>
+        <button class="icb" type="button" (click)="panelAbierto.set(false)" title="Ocultar panel" aria-label="Ocultar panel">‹</button>
       </div>
 
-      @for (e of etas(); track e.sentido) {
-        <section class="eta" [class.sin]="e.eta.llegadas.length === 0">
-          <div class="eta-cab">
-            <span class="chip">{{ e.sentido === 'IDA' ? 'Ida' : 'Vuelta' }}</span>
-            <small>Tu paradero: {{ e.parada }} · {{ e.metros | number: '1.0-0' }} m</small>
-          </div>
-          @if (e.eta.llegadas.length > 0) {
-            <div class="eta-grande">
-              <b>{{ minutos(e.eta.llegadas[0].llegaEnSeg) }}</b><span>min</span>
-              <em>llega la {{ e.eta.llegadas[0].placa }}</em>
-            </div>
-            @for (l of e.eta.llegadas.slice(1, 3); track l.placa) {
-              <div class="eta-otra">Luego: {{ l.placa }} en {{ minutos(l.llegaEnSeg) }} min</div>
-            }
-          }
-          <p class="eta-mensaje">{{ e.eta.mensaje }}</p>
-        </section>
+      @if (menu()) {
+        <nav class="menu">
+          <a routerLink="/rutas">Rutas</a>
+          <a routerLink="/empresas">Empresas</a>
+          <a routerLink="/micros">Micros</a>
+          <button type="button" (click)="temaService.alternar()">🎨 Tema: {{ nombreTema[temaService.tema()] }}</button>
+        </nav>
       }
 
-      <h2 class="titulo-seccion">Paraderos ({{ sentido() === 'VUELTA' ? 'vuelta' : 'ida' }})</h2>
-      <ol class="paraderos">
-        @for (p of paraderos(); track p.paradero.id) {
-          <li><span class="num" [style.background]="claro(rutaColor())">{{ p.orden }}</span>{{ p.paradero.nombre }}</li>
-        }
-      </ol>
+      <div class="stats">
+        <div class="stat"><b>{{ enRuta() }}</b><span>micros en ruta</span></div>
+        <div class="stat"><b>{{ cercanas().length }}</b><span>líneas cerca</span></div>
+      </div>
+
+      <div class="ubi" [class.ok]="ubicacion().tipo === 'ok'" [class.warn]="ubicacion().tipo === 'warn'" [class.err]="ubicacion().tipo === 'err'">
+        <span class="pt"></span><span class="txt">{{ ubicacion().texto }}</span>
+        <button type="button" (click)="miUbicacion()">Usar mi ubicación</button>
+      </div>
+
+      <input class="buscar" type="search" placeholder="Buscar línea…" autocomplete="off"
+             [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" aria-label="Buscar línea">
+    </div>
+
+    @if (masCercano(); as c) {
+      <button class="cerca" type="button" (click)="irAlCercano()" [style.--c]="color(c.ruta?.color)">
+        <span class="ic"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" [attr.fill]="color(c.ruta?.color)"/><circle cx="10.5" cy="19" r="1.8" [attr.fill]="color(c.ruta?.color)"/><circle cx="21.5" cy="19" r="1.8" [attr.fill]="color(c.ruta?.color)"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
+        <div>
+          <small>Micro más cercana a ti</small>
+          <b>{{ c.micro.placa }} · Línea {{ c.ruta?.codigo }}</b>
+          <span class="d">{{ c.micro.distanciaM | number: '1.0-0' }} m · ~{{ c.min }} min · {{ c.micro.velocidadKmh | number: '1.0-0' }} km/h</span>
+        </div>
+      </button>
     }
 
-    <p class="nota">🚌 Las micros que ves son una simulación de demostración.</p>
+    <ul class="lineas">
+      @for (c of lista(); track c.ruta.id) {
+        <li class="linea" [class.abierta]="seleccionada() === c.ruta.id" [class.vacia]="!(porRuta().get(c.ruta.id!))" [style.--c]="color(c.ruta.color)">
+          <button class="lh" type="button" (click)="elegir(c.ruta.id!)" [attr.aria-expanded]="seleccionada() === c.ruta.id">
+            <span class="num">{{ numero(c.ruta.codigo) }}</span>
+            <span class="lt"><small>Línea {{ numero(c.ruta.codigo) }} · a {{ c.distanciaM | number: '1.0-0' }} m</small><b>{{ c.ruta.nombre }}</b></span>
+            <span class="est"><i></i>{{ porRuta().get(c.ruta.id!) ? (porRuta().get(c.ruta.id!) + ' en ruta') : 'Sin servicio' }}</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+
+          @if (seleccionada() === c.ruta.id) {
+            <div class="lb">
+              <div class="seg" role="group" aria-label="Sentido">
+                <button type="button" [class.on]="sentido() === 'AMBAS'" (click)="cambiarSentido('AMBAS')">Ida y vuelta</button>
+                <button type="button" [class.on]="sentido() === 'IDA'" (click)="cambiarSentido('IDA')">Ida</button>
+                <button type="button" [class.on]="sentido() === 'VUELTA'" (click)="cambiarSentido('VUELTA')">Vuelta</button>
+              </div>
+
+              @for (e of etas(); track e.sentido) {
+                <section class="eta" [class.sin]="e.eta.llegadas.length === 0">
+                  <div class="eta-cab">
+                    <span class="chip">{{ e.sentido === 'IDA' ? 'Ida' : 'Vuelta' }}</span>
+                    <small>Tu paradero: {{ e.parada }} · {{ e.metros | number: '1.0-0' }} m</small>
+                  </div>
+                  @if (e.eta.llegadas.length > 0) {
+                    <div class="eta-grande"><b>{{ minutos(e.eta.llegadas[0].llegaEnSeg) }}</b><span>min</span><em>llega la {{ e.eta.llegadas[0].placa }}</em></div>
+                    @for (l of e.eta.llegadas.slice(1, 3); track l.placa) {
+                      <div class="eta-otra">Luego: {{ l.placa }} en {{ minutos(l.llegaEnSeg) }} min</div>
+                    }
+                  }
+                  <p class="eta-mensaje">{{ e.eta.mensaje }}</p>
+                </section>
+              }
+
+              <div class="sub-t">Paraderos ({{ sentido() === 'VUELTA' ? 'vuelta' : 'ida' }})</div>
+              <ul class="paradas">
+                @for (p of paraderos(); track p.paradero.id) { <li>{{ p.paradero.nombre }}</li> }
+              </ul>
+
+              <div class="sub-t">Micros en esta línea</div>
+              <ul class="micros">
+                @for (m of microsDe(c.ruta.id!); track m.placa) {
+                  <li class="mi" (click)="irAMicro(m)">
+                    <span class="ic">🚌</span>
+                    <div class="info"><div class="n">{{ m.placa }} · {{ m.sentido === 'IDA' ? 'ida' : 'vuelta' }}</div><div class="d">a {{ m.distanciaM | number: '1.0-0' }} m de ti</div></div>
+                    <div class="v">{{ m.velocidadKmh | number: '1.0-0' }}<small>km/h</small></div>
+                  </li>
+                } @empty { <li class="sin">Sin micros en servicio ahora.</li> }
+              </ul>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="vacio-b">{{ buscando() ? 'Buscando líneas cerca de ti…' : 'No hay líneas que coincidan' }}</li>
+      }
+    </ul>
   </aside>
 </div>

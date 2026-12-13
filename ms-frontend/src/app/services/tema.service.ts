@@ -1,8 +1,13 @@
 import { Injectable, effect, signal } from '@angular/core';
 
-export type Tema = 'oscuro' | 'claro';
+/**
+ * - trafiqueishon: como la web de TrafiTrack (mapa azul marino con panel blanco). Es el de por defecto.
+ * - oscuro: todo oscuro. - claro: todo claro (mapa incluido).
+ */
+export type Tema = 'trafiqueishon' | 'oscuro' | 'claro';
+const ORDEN: Tema[] = ['trafiqueishon', 'oscuro', 'claro'];
+export const NOMBRE_TEMA: Record<Tema, string> = { trafiqueishon: 'Clásico', oscuro: 'Oscuro', claro: 'Claro' };
 
-/** Tema de la aplicacion (como en TrafiTrack: modo oscuro y modo claro). Se recuerda en el navegador. */
 @Injectable({ providedIn: 'root' })
 export class TemaService {
   readonly tema = signal<Tema>(this.inicial());
@@ -14,15 +19,18 @@ export class TemaService {
     });
   }
 
-  alternar(): void {
-    this.tema.update(t => (t === 'oscuro' ? 'claro' : 'oscuro'));
-  }
+  /** El mapa se pinta oscuro en "clasico" y "oscuro"; claro solo en "claro". */
+  mapaOscuro(): boolean { return this.tema() !== 'claro'; }
+
+  siguiente(): Tema { return ORDEN[(ORDEN.indexOf(this.tema()) + 1) % ORDEN.length]; }
+
+  alternar(): void { this.tema.set(this.siguiente()); }
 
   private inicial(): Tema {
     try {
-      const guardado = localStorage.getItem('tema');
-      if (guardado === 'claro' || guardado === 'oscuro') return guardado;
+      const g = localStorage.getItem('tema') as Tema | null;
+      if (g && ORDEN.includes(g)) return g;
     } catch { /* sin almacenamiento */ }
-    return 'oscuro';
+    return 'trafiqueishon';
   }
 }

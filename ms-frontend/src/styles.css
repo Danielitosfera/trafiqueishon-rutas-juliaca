@@ -1,23 +1,25 @@
 @import 'leaflet/dist/leaflet.css';
 
-/* ---------- Temas (misma paleta que TrafiTrack en oscuro) ---------- */
-:root, :root[data-tema='oscuro'] {
-  color-scheme: dark;
-  --fondo: #11111b; --superficie: #1e1e2e; --superficie-2: #262637; --borde: #313244;
-  --texto: #cdd6f4; --suave: #9399b2; --acento: #89b4fa; --sobre-acento: #10111a;
-  --ok: #a6e3a1; --ok-fondo: #1d2c25; --peligro: #f38ba8; --peligro-fondo: #2e1f28;
-  --aviso: #f9e2af; --mapa-fondo: #181825; --sombra: 0 8px 28px rgba(0, 0, 0, .45);
-}
-:root[data-tema='claro'] {
+/* ---------- Temas ---------- */
+/* clasico = web de TrafiTrack: interfaz clara y mapa azul marino */
+:root, :root[data-tema='trafiqueishon'], :root[data-tema='claro'] {
   color-scheme: light;
-  --fondo: #eef0f5; --superficie: #ffffff; --superficie-2: #f3f5f9; --borde: #dde1ea;
-  --texto: #1f2430; --suave: #667085; --acento: #2f6fed; --sobre-acento: #ffffff;
-  --ok: #1f9d55; --ok-fondo: #e8f6ee; --peligro: #d63a56; --peligro-fondo: #fdecef;
-  --aviso: #b7791f; --mapa-fondo: #eef0f4; --sombra: 0 8px 28px rgba(31, 36, 48, .12);
+  --fondo: #f1f5f9; --superficie: #ffffff; --superficie-2: #f8fafc; --borde: #e2e8f0;
+  --texto: #0f172a; --suave: #64748b; --acento: #2563eb; --sobre-acento: #ffffff;
+  --ok: #16a34a; --ok-fondo: #f0fdf4; --ok-borde: #bbf7d0; --peligro: #dc2626; --peligro-fondo: #fef2f2;
+  --aviso: #f59e0b; --mapa-fondo: #0b1220; --sombra: 0 1px 2px rgba(15, 23, 42, .08), 0 8px 24px rgba(15, 23, 42, .14);
+}
+:root[data-tema='claro'] { --mapa-fondo: #e8edf4; }
+:root[data-tema='oscuro'] {
+  color-scheme: dark;
+  --fondo: #0b1220; --superficie: #131c2e; --superficie-2: #0f1727; --borde: #243049;
+  --texto: #e5e9f2; --suave: #94a3b8; --acento: #3b82f6; --sobre-acento: #ffffff;
+  --ok: #4ade80; --ok-fondo: #12261c; --ok-borde: #1f4d33; --peligro: #f87171; --peligro-fondo: #2b1517;
+  --aviso: #fbbf24; --mapa-fondo: #0b1220; --sombra: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .5);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--fondo);
+body { margin: 0; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--fondo);
   color: var(--texto); line-height: 1.45; transition: background .2s, color .2s; }
 h1, h2, h3 { margin: 0 0 12px; letter-spacing: -.01em; }
 h2 { font-size: 20px; }
@@ -36,6 +38,7 @@ h2 { font-size: 20px; }
 
 .contenido { max-width: 1280px; margin: 20px auto; padding: 0 16px; }
 .contenido:has(.mapa-layout) { max-width: none; margin: 0; padding: 0; }
+.barra .tema, .barra .tema:hover { font-size: 13px; }
 
 /* ---------- Componentes ---------- */
 .card { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; box-shadow: var(--sombra); }
@@ -78,3 +81,13 @@ tbody tr:hover { background: var(--superficie-2); }
   .barra .tema { margin-left: 2px; padding: 5px 9px; }
   .mapa-layout { height: auto; }
 }
+
+/* ---------- Carrito de micro (mapa y vistas previas): cuadrito de color con borde y el bus "echado" ---------- */
+.micro-tile { position: relative; width: var(--t); height: var(--t); }
+.micro-tile .cuerpo { width: 100%; height: 100%; box-sizing: border-box; border: 3px solid #fff; border-radius: calc(var(--t) * .27);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .45); display: grid; place-items: center; }
+.micro-tile .emo { display: block; font-size: calc(var(--t) * .56); line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .4)); }
+.micro-tile .pill { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; white-space: nowrap; padding: 1px 6px; border-radius: 8px;
+  background: #fff; color: #0f172a; font: 700 11px Inter, system-ui, sans-serif; box-shadow: 0 1px 4px rgba(15, 23, 42, .35); }
+.micro-tile.sel .cuerpo { box-shadow: 0 0 0 4px rgba(37, 99, 235, .35), 0 2px 8px rgba(15, 23, 42, .45); }
+.micro-vivo .micro-tile { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
