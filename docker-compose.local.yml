@@ -1,8 +1,10 @@
-# Prueba local sin GitHub: usa la carpeta hermana ../trafiqueishon-rutas-juliaca-config
+# Prueba local sin GitHub: el Config Server (perfil "native") lee directamente la carpeta hermana
+# ../trafiqueishon-rutas-juliaca-config (solo lectura). En Azure se usa GitHub (ver .env.example).
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 services:
   ms-config-server:
     environment:
-      CONFIG_GIT_URI: file:///config
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCHLOCATIONS: file:/config/config-data
     volumes:
       - ../trafiqueishon-rutas-juliaca-config:/config:ro

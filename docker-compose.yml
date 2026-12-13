@@ -47,12 +47,23 @@ services:
       CONFIG_GIT_USER: ${CONFIG_GIT_USER:-}
       CONFIG_GIT_TOKEN: ${CONFIG_GIT_TOKEN:-}
     ports: ["7070:7070"]
+    healthcheck:   # los demas esperan a que el Config Server ya entregue configuracion
+      test: ["CMD-SHELL","curl -sf -u $${CONFIG_USER}:$${CONFIG_PASSWORD} http://localhost:7070/ms-rutas-service/development >/dev/null"]
+      interval: 5s
+      retries: 40
+      start_period: 20s
 
   ms-eureka-server:
     <<: *servicio
     build: ./ms-eureka-server
-    depends_on: [ms-config-server]
+    depends_on:
+      ms-config-server: {condition: service_healthy}
     ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD-SHELL","curl -sf http://localhost:8761/ >/dev/null"]
+      interval: 5s
+      retries: 40
+      start_period: 20s
 
   ms-rutas-service:
     <<: *servicio
@@ -62,7 +73,9 @@ services:
       DB_HOST: postgres
       DB_PASSWORD: ${DB_PASSWORD:-123456}
       EUREKA_INSTANCE_HOST: ms-rutas-service
-    depends_on: [ms-eureka-server, postgres]
+    depends_on:
+      ms-eureka-server: {condition: service_healthy}
+      postgres: {condition: service_healthy}
 
   ms-flota-service:
     <<: *servicio
@@ -72,7 +85,9 @@ services:
       DB_HOST: mysql
       DB_PASSWORD: ${DB_PASSWORD:-123456}
       EUREKA_INSTANCE_HOST: ms-flota-service
-    depends_on: [ms-eureka-server, mysql]
+    depends_on:
+      ms-eureka-server: {condition: service_healthy}
+      mysql: {condition: service_healthy}
 
   ms-seguimiento-service:
     <<: *servicio
@@ -82,7 +97,9 @@ services:
       REDIS_HOST: redis
       SIMULACION: ${SIMULACION:-true}     # SOLO DEMO (micros virtuales). En produccion: false
       EUREKA_INSTANCE_HOST: ms-seguimiento-service
-    depends_on: [ms-eureka-server, redis]
+    depends_on:
+      ms-eureka-server: {condition: service_healthy}
+      redis: {condition: service_healthy}
 
   ms-pasajeros-service:
     <<: *servicio
@@ -91,7 +108,9 @@ services:
       <<: *env
       MONGO_HOST: mongo
       EUREKA_INSTANCE_HOST: ms-pasajeros-service
-    depends_on: [ms-eureka-server, mongo]
+    depends_on:
+      ms-eureka-server: {condition: service_healthy}
+      mongo: {condition: service_healthy}
 
   ms-gateway-server:
     <<: *servicio
@@ -100,7 +119,8 @@ services:
       <<: *env
       EUREKA_INSTANCE_HOST: ms-gateway-server
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
-    depends_on: [ms-eureka-server]
+    depends_on:
+      ms-eureka-server: {condition: service_healthy}
     ports: ["8080:8080"]
 
   ms-frontend:

@@ -83,6 +83,7 @@ En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONF
 `mvn test` en cada servicio: **30 tests** (reglas de flota, geometría y simplificación, proyección sobre el trazado, ETA, privacidad del pasajero). Las consultas espaciales de PostGIS y el frontend se verificaron manualmente (no tienen test automático).
 
 ## Docker Compose y Azure
+Requiere el plugin `docker compose` (v2). Probado con Compose 5.8: las 8 imágenes se construyen, los 12 contenedores quedan estables y pasan las mismas pruebas que en local (ETA, Feign, Circuit Breaker, CORS).
 ```bash
 cp .env.example .env && docker compose up -d --build     # toda la pila con un comando
 ```
