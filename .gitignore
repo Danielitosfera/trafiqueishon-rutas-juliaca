@@ -12,3 +12,4 @@ documentacion/latex/*.log
 documentacion/latex/*.out
 documentacion/latex/*.toc
 documentacion/latex/*.pandoc.tex
+.~lock.*#
