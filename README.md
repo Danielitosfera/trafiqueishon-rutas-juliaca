@@ -79,6 +79,9 @@ En IntelliJ: abre cada carpeta y, en *Run → Edit Configurations*, agrega `CONF
 - **ETA:** en el mapa elige una ruta; mira "Próxima micro en N min" y cómo avanzan las 🚌.
 - **Privacidad:** `POST /viajes` no guarda nada hasta activar el historial; desactivarlo o borrar la cuenta elimina todo.
 
+## Mapa de calles propio
+El mapa no usa servidores de mosaicos de terceros: dibuja las calles de Juliaca desde `ms-frontend/public/mapas/juliaca-calles.geojson` (5 340 calles recortadas de los datos de OpenStreetMap que ya tenía TrafiTrack). Los datos son ODbL, que permite uso comercial **con atribución** (ya aparece en el mapa). Se descarga una vez (~250 KB comprimido).
+
 ## Pruebas automáticas
 `mvn test` en cada servicio: **30 tests** (reglas de flota, geometría y simplificación, proyección sobre el trazado, ETA, privacidad del pasajero). Las consultas espaciales de PostGIS y el frontend se verificaron manualmente (no tienen test automático).
 

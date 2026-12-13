@@ -1,7 +1,9 @@
+import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { AfterViewInit, Component, OnDestroy, inject, signal } from '@angular/core';
 import * as L from 'leaflet';
 import { forkJoin, of } from 'rxjs';
+import { silencioso } from '../../interceptors/contexto';
 import { Eta, MapaService, ParadaDeRuta, Paradero, RutaCercana, Sentido } from '../../services/mapa.service';
 import { NotificacionService } from '../../services/notificacion.service';
 
@@ -16,6 +18,7 @@ const CENTRO_JULIACA: L.LatLngTuple = [-15.4897, -70.1195]; // Terminal Terrestr
   styleUrl: './mapa-page.css'
 })
 export class MapaPage implements AfterViewInit, OnDestroy {
+  private readonly http = inject(HttpClient);
   private readonly service = inject(MapaService);
   private readonly notificacion = inject(NotificacionService);
 
@@ -33,16 +36,16 @@ export class MapaPage implements AfterViewInit, OnDestroy {
   private readonly capaParadas = L.layerGroup();
   private readonly capaOrigen = L.layerGroup();
   private readonly capaMicros = L.layerGroup();
+  private readonly microsEnMapa = new Map<string, L.Marker>();
   private temporizador?: ReturnType<typeof setInterval>;
   private paradasPorSentido: Partial<Record<Sentido, ParadaDeRuta[]>> = {};
   private origen: L.LatLngTuple = CENTRO_JULIACA;
 
   ngAfterViewInit(): void {
     this.mapa = L.map('mapa', { preferCanvas: true }).setView(CENTRO_JULIACA, 14);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(this.mapa);
+    this.mapa.getContainer().style.background = '#eef0ea';
+    this.mapa.attributionControl.addAttribution('Calles: datos de OpenStreetMap (ODbL)');
+    this.cargarCalles();
     this.capaRutas.addTo(this.mapa);
     this.capaParadas.addTo(this.mapa);
     this.capaOrigen.addTo(this.mapa);
@@ -50,6 +53,23 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     this.mapa.on('click', (e: L.LeafletMouseEvent) => this.fijarOrigen([e.latlng.lat, e.latlng.lng]));
     this.fijarOrigen(CENTRO_JULIACA);
     this.temporizador = setInterval(() => this.actualizarVivo(), 3000);
+  }
+
+  /** Calles de Juliaca desde un archivo propio (una sola descarga, sin servidor de mosaicos de terceros). */
+  private cargarCalles(): void {
+    const ancho: Record<string, number> = { trunk: 4, primary: 4, secondary: 3.5, tertiary: 3 };
+    this.http.get<GeoJSON.FeatureCollection>('mapas/juliaca-calles.geojson', { context: silencioso() }).subscribe({
+      next: datos =>
+        L.geoJSON(datos, {
+          interactive: false,
+          style: f => {
+            const h = (f?.properties as { h?: string }).h ?? '';
+            const mayor = h in ancho;
+            return { color: mayor ? '#ffffff' : '#fbfbf8', weight: mayor ? ancho[h] : 1.6, opacity: 1 };
+          }
+        }).addTo(this.mapa).bringToBack(),
+      error: () => this.notificacion.error('No se pudo cargar el mapa de calles')
+    });
   }
 
   ngOnDestroy(): void {
@@ -154,20 +174,29 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     this.service.microsCerca(this.origen[0], this.origen[1], 3500).subscribe({
       next: micros => {
         this.sinSenal.set(false);
-        this.capaMicros.clearLayers();
-        micros
+        const visibles = micros
           .filter(m => color.has(m.rutaId) && (elegida === null || m.rutaId === elegida))
-          .filter(m => this.sentido() === 'AMBAS' || m.sentido === this.sentido())
-          .forEach(m =>
-            L.marker([m.lat, m.lon], {
-              interactive: true,
-              icon: L.divIcon({
-                className: 'micro-vivo',
-                html: `<span style="background:${color.get(m.rutaId)}">🚌</span>`,
-                iconSize: [26, 26]
-              })
-            }).bindTooltip(`${m.placa} · ${m.sentido} · ${Math.round(m.velocidadKmh)} km/h`).addTo(this.capaMicros)
-          );
+          .filter(m => this.sentido() === 'AMBAS' || m.sentido === this.sentido());
+        const vigentes = new Set(visibles.map(m => m.placa));
+        for (const [placa, marcador] of this.microsEnMapa) {
+          if (!vigentes.has(placa)) { this.capaMicros.removeLayer(marcador); this.microsEnMapa.delete(placa); }
+        }
+        visibles.forEach(m => {
+          const texto = `${m.placa} · ${m.sentido} · ${Math.round(m.velocidadKmh)} km/h`;
+          const existente = this.microsEnMapa.get(m.placa);
+          if (existente) {
+            existente.setLatLng([m.lat, m.lon]).setTooltipContent(texto);
+            return;
+          }
+          const marcador = L.marker([m.lat, m.lon], {
+            icon: L.divIcon({
+              className: 'micro-vivo',
+              html: `<span style="background:${color.get(m.rutaId)}">🚌</span>`,
+              iconSize: [26, 26]
+            })
+          }).bindTooltip(texto).addTo(this.capaMicros);
+          this.microsEnMapa.set(m.placa, marcador);
+        });
       },
       error: () => this.sinSenal.set(true)
     });

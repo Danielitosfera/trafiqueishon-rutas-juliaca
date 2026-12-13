@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Ruta } from '../models/ruta';
+import { silencioso } from '../interceptors/contexto';
 
 export type Sentido = 'IDA' | 'VUELTA';
 
@@ -78,11 +79,11 @@ export class MapaService {
 
   microsCerca(lat: number, lon: number, radio = 3000): Observable<MicroEnVivo[]> {
     const params = new HttpParams().set('lat', lat).set('lon', lon).set('radio', radio);
-    return this.http.get<MicroEnVivo[]>(`${this.api}/seguimiento/micros/cercanas`, { params });
+    return this.http.get<MicroEnVivo[]>(`${this.api}/seguimiento/micros/cercanas`, { params, context: silencioso() });
   }
 
   eta(rutaId: number, sentido: Sentido, lat: number, lon: number): Observable<Eta> {
     const params = new HttpParams().set('rutaId', rutaId).set('sentido', sentido).set('lat', lat).set('lon', lon);
-    return this.http.get<Eta>(`${this.api}/seguimiento/eta`, { params });
+    return this.http.get<Eta>(`${this.api}/seguimiento/eta`, { params, context: silencioso() });
   }
 }

@@ -2,8 +2,10 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificacionService } from '../services/notificacion.service';
+import { SILENCIOSO } from './contexto';
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.context.get(SILENCIOSO)) return next(req);
   const notificacion = inject(NotificacionService);
 
   return next(req).pipe(
