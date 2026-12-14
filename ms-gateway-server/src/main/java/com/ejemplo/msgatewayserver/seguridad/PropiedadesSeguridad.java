@@ -13,7 +13,7 @@ public class PropiedadesSeguridad {
     private long ttlHoras = 8;
     private String datosDir = "datos";
     private boolean confiarCloudflare = false;
-    private int limiteGeneral = 600;
+    private int limiteGeneral = 6000;
     private int limitePasajero = 10;
     private String frontendUrl = "http://localhost:4200";
 

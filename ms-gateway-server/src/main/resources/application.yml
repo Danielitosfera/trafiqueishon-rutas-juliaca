@@ -15,6 +15,6 @@ trafiqueishon:
     ttl-horas: ${SESION_HORAS:8}
     datos-dir: ${DATOS_DIR:datos}
     confiar-cloudflare: ${CONFIAR_CLOUDFLARE:false}
-    limite-general: ${LIMITE_GENERAL:600}      # peticiones por minuto y por IP
+    limite-general: ${LIMITE_GENERAL:6000}     # peticiones/min por IP (alto a proposito: muchos celulares comparten una IP en redes moviles)
     limite-pasajero: ${LIMITE_PASAJERO:10}     # altas de alias por minuto y por IP
     frontend-url: ${FRONTEND_URL:http://localhost:4200}

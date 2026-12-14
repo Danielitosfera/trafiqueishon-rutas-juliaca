@@ -123,7 +123,7 @@ Pantalla `/ingresar` con tres modos:
 
 - El **Gateway** valida todo (token firmado HS256, 8 h). Sin token solo se puede **leer** (GET) rutas, paraderos, micros y seguimiento, y crear el alias del pasajero. Cualquier POST/PUT/DELETE de gestión exige administrador; la posición exige chofer o administrador. Lo que no figura exige administrador (también el descubrimiento `/ms-xxx/**`).
 - 5 claves/códigos erróneos desde una IP la bloquean 5 minutos. Los códigos de chofer se pueden **revocar** y su sesión muere al instante.
-- Límites por IP en el gateway: 600 peticiones/min (`LIMITE_GENERAL`) y 10 altas de alias/min (`LIMITE_PASAJERO`). El alias **no se crea al abrir la página** sino al usar una línea, para que un robot que solo carga la web no llene la base.
+- Límites por IP en el gateway: 6000 peticiones/min (`LIMITE_GENERAL`, alto a propósito: en redes móviles muchos celulares comparten una IP y cada usuario hace ~40/min) y 10 altas de alias/min (`LIMITE_PASAJERO`). El alias **no se crea al abrir la página** sino al usar una línea, para que un robot que solo carga la web no llene la base.
 - **Variables** (en `.env`, nunca en Git): `ADMIN_USUARIO`, `ADMIN_CLAVE` (mín. 8; si falta se genera una temporal que sale en el log del gateway), `JWT_SECRETO` (`openssl rand -hex 32`), `CONFIAR_CLOUDFLARE`. Los códigos de chofer se guardan en el volumen `gatewaydata`.
 - **Ataques de volumen (DDoS):** el límite por IP no basta contra miles de IP. En producción se pone **Cloudflare** delante: ver [CLOUDFLARE.md](CLOUDFLARE.md).
 

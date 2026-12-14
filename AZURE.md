@@ -37,3 +37,21 @@ Más profesional, pero gasta bastante más del crédito de USD 100 y toma más t
 - No exponer 7070, 8761 ni los puertos de las bases.
 - HTTPS (dominio + Caddy) antes de usar GPS real o login.
 - `SIMULACION=false`. Integrar y validar el token de Google en el Gateway.
+
+## Prueba de carga medida (14-dic-2026)
+**Qué se probó:** la pila completa (7 microservicios Java con 200–300 MB de heap + 4 bases) en **una sola laptop de 16 GB**, con el generador de carga **en la misma máquina** (le quita CPU al sistema) y por `localhost` (sin red, sin HTTPS, sin Cloudflare). Cada usuario virtual imita al navegador: al entrar pide líneas, paraderos y apariencias; luego cada 3 s pide las micros cercanas y, la mitad de ellos con una línea elegida, el tiempo de llegada de ida y vuelta. Datos: 32 micros simuladas y 8 líneas.
+
+| Usuarios simultáneos | Peticiones/s | Correctas | p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| 300 | 201 | 100 % | 4 ms | 10 ms | 13 ms |
+| 600 | 408 | 100 % | 4 ms | 10 ms | 14 ms |
+| 1 000 | 699 | 100 % | 4 ms | 10 ms | 17 ms |
+| 1 500 | 1 013 | 100 % | 5 ms | 43 ms | 102 ms |
+| 1 000 + 100 choferes enviando GPS cada 4 s | 722 | 100 % | 9 ms | 31 ms | 63 ms |
+| 2 500 + 100 choferes | 1 590 | 100 % | 87 ms | 583 ms | 1 058 ms |
+
+- **Sin un solo error** (ni 5xx, ni 429, ni tiempos agotados) en ninguna etapa. Con 1 500 usuarios, ningún servicio pasó de ~60 % de un núcleo y los 7 procesos Java sumaron ~2,2 GB de RAM.
+- **El punto de quiebre está entre 1 500 y 2 500 usuarios en esta laptop**: ahí la latencia sube (p95 de 583 ms), pero sigue sin fallar. No se buscó el límite exacto.
+- **Caída de un servicio:** al matar `ms-rutas-service`, el seguimiento y las micros en vivo **siguieron respondiendo** (tienen los trazados en caché); `/ruta` y `/paradero` devolvieron 500 hasta que volvió; al reiniciarlo todo se recuperó solo, sin tocar nada más.
+
+**Lo que esto NO demuestra:** el rendimiento real en AWS (red, HTTPS, latencia a Juliaca, un solo punto de falla); que el mapa estático (calles) lo sirve nginx/CDN, no se midió; ni el comportamiento con cientos de micros reales (aquí solo hay 32 + 100 de prueba). Para la nube hay que repetir la prueba con el generador en **otra** máquina.
