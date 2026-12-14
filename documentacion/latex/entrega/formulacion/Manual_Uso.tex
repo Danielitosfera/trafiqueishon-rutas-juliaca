@@ -1,0 +1,292 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{trafiqueishon}
+\graphicspath{{../../}{../../logos/}}
+\encabezadocorto{Manual de uso}
+\title{Trafiqueishon – Rutas de Juliaca: manual de uso\\[0.4em]\large ¿Mi micro va a pasar y cuánto falta?}
+\author{Hanco Pomari, Beto Cuquin\\Taza Condori, Josue Daniel\\Yujra Ramirez, Luis Fernando\\Mamani Flores, Eberth Paulo\\[0.8em]Universidad Nacional de Juliaca\\Carrera de Ingeniería de Software y Sistemas\\Formulación y Evaluación de Proyectos\\Docente: Roel Dante Gomes Apaza}
+\date{13 de diciembre de 2026}
+\pretitle{\begin{center}\includegraphics[height=2.1cm]{logo-universidad.png}\hspace{1.6cm}\includegraphics[height=2.2cm]{logo-carrera.png}\\[2cm]\LARGE\bfseries}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\section*{Resumen}
+Este manual de uso explica, con palabras sencillas y sin necesidad de conocimientos de informática, cómo usar Trafiqueishon – Rutas de Juliaca, una página web que muestra en un mapa dónde están las micros de Juliaca en este momento y cuántos minutos faltan para que lleguen al paradero del pasajero. Se describe cómo el pasajero encuentra las cinco líneas más cercanas, cómo elige una línea para ver su ida y su vuelta, cómo interpretar los tiempos y los avisos, y cómo el administrador registra rutas, empresas y micros, incluida la personalización del aspecto de cada micro en el mapa. También se explican los tres temas de color, qué datos se guardan del pasajero y cómo resolver los problemas más frecuentes.
+
+\noindent\textit{Palabras clave:} transporte público, micros, Juliaca, tiempo estimado de llegada, mapa en vivo, manual de usuario
+
+\section{Introducción}
+Este documento sigue las normas de la séptima edición del manual de la American Psychological Association (2020).
+
+\subsection{¿Qué es Trafiqueishon – Rutas de Juliaca?}
+Es una página web, sin nada que instalar, pensada para quien espera una micro en Juliaca. Responde dos preguntas: \textit{¿mi micro va a pasar?} y \textit{¿cuánto falta?}. Para ello dibuja el mapa de las calles de la ciudad con los datos de OpenStreetMap (OpenStreetMap contributors, s.\,f.), muestra las cinco rutas más cercanas al pasajero, el recorrido de ida y de vuelta de la ruta elegida, sus paraderos y las micros que están circulando, y avisa cuando no conviene esperar.
+
+\subsection{¿Para quién es este manual?}
+Para dos tipos de personas, como resume la \autoref{tab:roles}.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\caption{Roles y pantallas de Trafiqueishon}\label{tab:roles}\\
+\toprule
+Rol & Para qué usa el sistema & Dirección & Acceso\\
+\midrule
+\endhead
+Pasajero & Ver las micros en el mapa, saber cuánto falta para la suya y si conviene esperar. & \texttt{/mapa} (página principal) & Libre, sin cuenta\\
+Administrador & Registrar rutas, empresas y micros, y cambiar cómo se ve cada micro. & \texttt{/rutas}, \texttt{/empresas}, \texttt{/micros} & Desde el menú «⋯» del panel\\
+\bottomrule
+\end{longtable}
+
+\begin{nota}\textit{Nota.} La dirección completa se forma con la dirección del servicio que le entreguen. Por ejemplo, si el servicio está en \texttt{http://servidor:4200}, el mapa está en \texttt{http://servidor:4200/mapa}.\end{nota}
+
+\subsection{Palabras que se usan en este manual}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{11.2cm}@{}}
+\caption{Glosario}\label{tab:glosario}\\
+\toprule
+Término & Qué significa\\
+\midrule
+\endhead
+Micro & Vehículo de transporte público (bus, custer o combi) con una placa y una empresa.\\
+Línea o ruta & Recorrido fijo entre dos puntos con sus paraderos. Cada línea tiene un número, un nombre y un color.\\
+Paradero & Lugar donde la micro se detiene para que suba y baje la gente.\\
+Ida y vuelta & Los dos sentidos de una línea: la ida va del primer al último punto y la vuelta regresa.\\
+Tiempo estimado (ETA) & Minutos que, aproximadamente, tardará una micro en llegar al paradero de usted.\\
+En ruta & Micro que está transmitiendo su posición en este momento.\\
+Tema & Combinación de colores de la pantalla: Clásico, Oscuro o Claro.\\
+Cartel & Letrero que algunas micros llevan en el parabrisas con su destino (por ejemplo, «CERCADO»).\\
+\bottomrule
+\end{longtable}
+
+\subsection{Lo que necesita para usarlo}
+\begin{itemize}
+\item Un celular, tableta o computador con un navegador moderno (Chrome, Firefox, Edge o Safari) y conexión a internet.
+\item Para que el celular use su ubicación real, la página debe abrirse por \texttt{https://}: el GPS solo funciona en esas páginas (Mozilla, s.\,f.). Si no desea o no puede dar su ubicación, puede tocar el mapa para marcar dónde está.
+\end{itemize}
+
+\section{Guía del pasajero}
+No necesita cuenta ni contraseña. Basta con abrir la dirección del servicio en el navegador.
+
+\subsection{La pantalla principal}
+Al entrar se ve el mapa de Juliaca a pantalla completa y, a la izquierda, un panel blanco con las líneas (\autoref{fig:principal}). En el celular, el panel aparece en la parte de abajo.
+
+\begin{figure}[H]
+\caption{Pantalla principal del pasajero}\label{fig:principal}
+\includegraphics[width=\linewidth]{capturas/mapa_inicio.png}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{11.4cm}@{}}
+\caption{Partes de la pantalla principal}\label{tab:partes}\\
+\toprule
+Parte & Qué hace\\
+\midrule
+\endhead
+Cuadro «micros en ruta» & Cuántas micros están circulando ahora.\\
+Cuadro «líneas cerca» & Cuántas líneas hay cerca del punto donde usted está (se muestran las cinco más cercanas).\\
+Aviso de ubicación & Dice si se está usando su ubicación o un punto marcado a mano. Tiene el botón «Usar mi ubicación».\\
+Buscador «Buscar línea…» & Filtra las líneas del panel escribiendo parte del nombre o del número.\\
+«Micro más cercana a ti» & La micro que está más cerca de usted, con su placa, la línea, la distancia, el tiempo y la velocidad.\\
+Tarjetas de líneas & Una por línea: círculo con el número y el color, nombre, distancia y cuántas micros están en ruta.\\
+Etiqueta «En vivo» & Arriba a la derecha. En verde indica que el mapa se está actualizando; si se pierde la conexión cambia a «Sin señal».\\
+Botones «+» y «−» & Acercan y alejan el mapa.\\
+Botón redondo de mira & Abajo a la derecha: centra el mapa en su ubicación.\\
+Botón «‹» & Esconde el panel para ver todo el mapa; el botón «Líneas» lo vuelve a mostrar.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Decir dónde está}
+Hay dos maneras, y puede cambiar de una a otra cuando quiera:
+\begin{enumerate}
+\item \textbf{Usar su ubicación.} Pulse «Usar mi ubicación». El navegador preguntará si permite conocer su ubicación; elija «Permitir». Cuando funciona, el aviso dice «Ubicación activa · precisión ± N m» y aparece un punto azul en el mapa.
+\item \textbf{Marcar el punto a mano.} Toque el mapa en el lugar donde espera la micro. El aviso dice «Punto fijado en el mapa · toca otro lugar para cambiarlo».
+\end{enumerate}
+
+\begin{nota}\textit{Nota.} Si el navegador no puede darle su ubicación, el aviso dirá «No se pudo obtener tu ubicación; toca el mapa para elegir un punto». Si por error pulsó «Bloquear», toque el candado junto a la dirección de la página, cambie el permiso a «Permitir» y recargue.\end{nota}
+
+\subsection{Elegir una línea}
+Toque una tarjeta del panel. La tarjeta se despliega y el mapa se limpia: solo queda la línea elegida, con su recorrido en el color de la línea, flechas que indican el sentido, círculos numerados en cada paradero y las micros de esa línea (\autoref{fig:linea}).
+
+\begin{figure}[H]
+\caption{Una línea elegida: recorrido, paraderos y micros}\label{fig:linea}
+\includegraphics[width=\linewidth]{capturas/mapa_linea.png}
+\end{figure}
+
+Dentro de la tarjeta desplegada encontrará, de arriba hacia abajo:
+\begin{itemize}
+\item Tres botones: «Ida y vuelta», «Ida» y «Vuelta». Sirven para ver los dos sentidos a la vez o uno solo. Cuando se ven los dos, la vuelta se dibuja con una línea de rayas.
+\item Una tarjeta de tiempo por cada sentido (se explica en la siguiente sección).
+\item La lista de paraderos en orden.
+\item «Micros en esta línea»: cada micro con su placa, el sentido, a cuántos metros está de usted y su velocidad. Al tocar una micro, el mapa se acerca a ella.
+\end{itemize}
+Para volver a ver todas las líneas cercanas, toque otra vez la tarjeta abierta.
+
+\subsection{Cuánto falta para que llegue}
+Cada sentido muestra una tarjeta con el paradero de esa línea más cercano a usted y la distancia hasta él. Si hay una micro en camino, se ve en grande los minutos y qué placa llega primero, y debajo las siguientes (\autoref{tab:avisos}).
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{9.8cm}@{}}
+\caption{Avisos de tiempo y qué hacer}\label{tab:avisos}\\
+\toprule
+Lo que dice la pantalla & Qué significa y qué hacer\\
+\midrule
+\endhead
+«Próxima micro en N min» (tarjeta verde) & Hay una micro que viene hacia su paradero; N es el tiempo aproximado. Espere en el paradero.\\
+«La próxima micro llega en más de 20 min» & Hay micros, pero la primera tarda más de 20 minutos. Conviene buscar otra línea.\\
+«No hay micros en camino hacia este paradero; no esperes esta ruta por ahora» (tarjeta roja) & Ninguna micro viene hacia usted: ya pasaron o van en el otro sentido. Pruebe con otra línea u otro sentido.\\
+«Sin servicio» en la tarjeta de la línea & Esa línea no tiene micros transmitiendo en este momento.\\
+\bottomrule
+\end{longtable}
+
+\begin{nota}\textit{Nota.} El tiempo es una estimación: se calcula con los metros que la micro aún debe recorrer \emph{por la ruta} hasta su paradero y con la velocidad que reporta; no incluye el tráfico que aparezca más adelante. Las micros que ya pasaron su paradero, las que van en sentido contrario y las que se alejaron de la ruta no se cuentan.\end{nota}
+
+\subsection{La micro más cercana a usted}
+Debajo del buscador, la tarjeta «Micro más cercana a ti» muestra la placa, la línea, la distancia en metros, el tiempo aproximado y la velocidad. Al tocarla, el mapa se acerca a esa micro.
+
+\subsection{Cómo se ven las micros}
+Cada micro es un cuadrito redondeado con un borde y un bus de lado. El color del cuadrito y el borde dependen de la empresa y de cómo la haya configurado la administración. El bus mira hacia donde va la micro. Al acercar el mapa el cuadrito crece y aparece una etiqueta blanca con la línea y la velocidad, por ejemplo «L3 · 16 km/h» (\autoref{fig:zoom}).
+
+\begin{figure}[H]
+\caption{Micros vistas de cerca}\label{fig:zoom}
+\includegraphics[width=\linewidth]{capturas/mapa_zoom.png}
+\end{figure}
+
+El mapa permite acercarse hasta que se distingan las calles, pero no más, y no deja alejarse de la zona de Juliaca. Las calles menores solo se dibujan al acercar, para que la página funcione fluida en celulares sencillos.
+
+\subsection{Buscar una línea}
+Escriba en el cuadro «Buscar línea…» parte del número o del nombre; la lista se reduce al instante (\autoref{fig:buscar}). Si ninguna coincide, el panel dice «No hay líneas que coincidan».
+
+\begin{figure}[H]
+\caption{Búsqueda de una línea por su nombre}\label{fig:buscar}
+\includegraphics[width=\linewidth]{capturas/mapa_buscar.png}
+\end{figure}
+
+\subsection{Cambiar el tema de colores}
+Toque el botón «⋯» del panel y luego «Tema». Cada toque pasa al siguiente: \textbf{Clásico} (mapa azul marino con avenidas naranjas y panel blanco), \textbf{Oscuro} y \textbf{Claro} (\autoref{fig:menu}). El navegador recuerda su elección. El mismo menú lleva a las pantallas de administración.
+
+\begin{figure}[H]
+\caption{Menú del panel con el botón de tema}\label{fig:menu}
+\includegraphics[width=\linewidth]{capturas/mapa_menu.png}
+\end{figure}
+
+\begin{figure}[H]
+\caption{Tema Oscuro}\label{fig:oscuro}
+\includegraphics[width=\linewidth]{capturas/mapa_oscuro.png}
+\end{figure}
+
+\begin{figure}[H]
+\caption{Tema Claro}\label{fig:claro}
+\includegraphics[width=\linewidth]{capturas/mapa_claro.png}
+\end{figure}
+
+\subsection{Usarlo en el celular}
+En pantallas angostas el panel sube desde abajo y ocupa un poco más de la mitad de la pantalla; el mapa queda arriba. El botón «‹» esconde el panel y el botón «Líneas» lo vuelve a abrir (\autoref{fig:celular}).
+
+\begin{figure}[H]
+\caption{Pantalla del pasajero en un celular}\label{fig:celular}
+\includegraphics[height=11cm]{capturas/mapa_celular.png}
+\end{figure}
+
+\subsection{Instalarlo como aplicación en el celular}
+Trafiqueishon es una \textit{aplicación web progresiva} (PWA): se instala desde el navegador, sin tienda de aplicaciones, y queda con su ícono en la pantalla de inicio. Funciona en Android y en iPhone. La dirección debe abrirse por \texttt{https://} (\autoref{tab:instalarpwa}).
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{11.6cm}@{}}
+\caption{Cómo instalar la aplicación en el celular}\label{tab:instalarpwa}\\
+\toprule
+Teléfono & Pasos\\
+\midrule
+\endhead
+Android (Chrome) & Abra la dirección. Toque el menú de tres puntos y elija «Instalar aplicación» (o «Agregar a la pantalla principal»). Confirme.\\
+iPhone (Safari) & Abra la dirección. Toque el botón Compartir y elija «Agregar a pantalla de inicio».\\
+\bottomrule
+\end{longtable}
+
+Después de instalarla, el ícono «Rutas Juliaca» abre el mapa a pantalla completa. Los tiempos y las posiciones de las micros siempre se piden en vivo; solo la carcasa de la aplicación se guarda para abrir más rápido.
+
+\section{Guía del administrador}
+Las pantallas de administración se abren desde el menú «⋯» del panel del mapa (opciones «Rutas», «Empresas» y «Micros»). Arriba aparece una barra con esas opciones y el botón «Tema». Los datos que se guardan aquí son los que ven los pasajeros.
+
+\begin{nota}\textit{Nota.} Esta versión no incluye inicio de sesión para el administrador: cualquier persona que conozca la dirección puede abrir esas pantallas. Antes de publicar el servicio en internet se debe proteger el acceso (véase la sección de datos y privacidad).\end{nota}
+
+\subsection{Rutas}
+En «Rutas» se ve la lista con color, código y nombre (\autoref{fig:rutas}). Para crear una, escriba el código (por ejemplo «L4»), el nombre (por ejemplo «Terminal Terrestre ⇄ Universidad Andina») y elija un color; pulse «Guardar». Para cambiar una ruta, pulse «Editar» en su fila, modifique y pulse «Actualizar»; «Cancelar» deja todo como estaba. «Eliminar» borra la ruta.
+
+\begin{figure}[H]
+\caption{Pantalla de rutas}\label{fig:rutas}
+\includegraphics[width=\linewidth]{capturas/rutas.png}
+\end{figure}
+
+\subsection{Empresas}
+En «Empresas» se registran las cooperativas dueñas de las micros: nombre, RUC (11 dígitos, único) y teléfono (\autoref{fig:empresas}). No se pueden repetir ni el nombre ni el RUC.
+
+\begin{figure}[H]
+\caption{Pantalla de empresas}\label{fig:empresas}
+\includegraphics[width=\linewidth]{capturas/empresas.png}
+\end{figure}
+
+\subsection{Micros y su aspecto en el mapa}
+En «Micros» se registra cada unidad con su placa (única), empresa, capacidad de pasajeros, estado y la ruta que recorre. Debajo, la sección «Cómo se ve en el mapa» permite personalizarla, con una vista previa que se actualiza al instante (\autoref{fig:micros}).
+
+\begin{figure}[H]
+\caption{Formulario de micros con el personalizador y la vista previa}\label{fig:micros}
+\includegraphics[width=\linewidth]{capturas/micros_formulario.png}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{11.0cm}@{}}
+\caption{Opciones de personalización de una micro}\label{tab:aspecto}\\
+\toprule
+Opción & Qué cambia\\
+\midrule
+\endhead
+Tipo de unidad & Bus, custer o combi. Cambia el tamaño del cuadrito y el dibujo (la combi usa una camioneta).\\
+Pintura & «Color completo» (un solo color), «Con franja» (color base y una franja inferior) o «Dos tonos» (mitad y mitad).\\
+Color de la carrocería & Uno de los colores de la paleta o cualquiera con el selector. «Usar el color de la ruta» toma el color de su línea.\\
+Segundo tono / color de franja & Solo aparece con las pinturas «Con franja» y «Dos tonos».\\
+Cartel del parabrisas & Texto corto (hasta 24 letras), por ejemplo «CERCADO». Se guarda en mayúsculas.\\
+Número de línea & Hasta 6 caracteres, por ejemplo «L3». Se muestra en la etiqueta de la micro en el mapa.\\
+\bottomrule
+\end{longtable}
+
+Al pulsar «Guardar», la micro cambia de aspecto en el mapa de todos los pasajeros en menos de un minuto. La tabla inferior lista todas las micros con una columna «Aspecto» (\autoref{fig:lista}).
+
+\begin{figure}[H]
+\caption{Lista de micros con su aspecto}\label{fig:lista}
+\includegraphics[width=\linewidth]{capturas/micros_lista.png}
+\end{figure}
+
+\begin{nota}\textit{Nota.} El sistema rechaza los colores que no tengan el formato \texttt{\#rrggbb}, los carteles de más de 24 letras y los números de línea de más de 6 caracteres, y avisa del error con un mensaje rojo en pantalla.\end{nota}
+
+\section{Datos y privacidad}
+\begin{itemize}
+\item El mapa del pasajero \textbf{no pide cuenta ni guarda su ubicación}. Su posición se usa en su navegador y se envía al servicio solo para calcular las líneas y los tiempos cercanos; no se almacena.
+\item El servicio puede guardar un perfil anónimo (un alias) con líneas favoritas y, \textbf{solo si usted lo activa}, un historial de viajes. Ese historial se borra solo a los 90 días y puede desactivarse o eliminarse junto con la cuenta en cualquier momento.
+\item Las micros dejan de mostrarse automáticamente si no transmiten por 90 segundos.
+\item El inicio de sesión con Google todavía no está integrado en esta versión.
+\end{itemize}
+
+\section{Problemas frecuentes}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{10.0cm}@{}}
+\caption{Problemas y soluciones}\label{tab:problemas}\\
+\toprule
+Problema & Solución\\
+\midrule
+\endhead
+El panel dice «No hay líneas que coincidan». & Borre el texto del buscador. Si el buscador está vacío, el servicio puede estar iniciando: espere un minuto y recargue.\\
+La etiqueta dice «Sin señal». & Se perdió la conexión con el servicio. Revise su internet; el mapa se recupera solo cuando vuelve.\\
+Aparece un cuadro rojo con un mensaje de error. & El servicio respondió con un problema. Pruebe otra vez en un momento; si sigue, avise al administrador.\\
+El navegador no pregunta por mi ubicación. & Es posible que la página no se abra por \texttt{https://}. Toque el mapa para marcar dónde está.\\
+La ubicación aparece lejos de mí. & Use el botón «Usar mi ubicación» de nuevo, o toque el mapa donde realmente está.\\
+Una línea dice «Sin servicio». & No hay micros transmitiendo en ese momento (por ejemplo, fuera del horario de operación). Pruebe con otra línea.\\
+Todo se ve muy chico o muy lejos. & Use los botones «+» y «−» o toque el botón de mira para volver a su ubicación.\\
+La micro nueva no cambió de color. & Los cambios de aspecto tardan hasta un minuto en verse; recargue la página.\\
+\bottomrule
+\end{longtable}
+
+
+
+\begin{referencias}
+American Psychological Association. (2020). \textit{Publication manual of the American Psychological Association} (7.ª ed.). https://doi.org/10.1037/0000165-000
+
+Mozilla. (s.\,f.). \textit{Geolocation API}. MDN Web Docs. https://developer.mozilla.org/es/docs/Web/API/Geolocation\_API
+
+OpenStreetMap contributors. (s.\,f.). \textit{OpenStreetMap}. https://www.openstreetmap.org/copyright
+\end{referencias}
+
+\end{document}

@@ -1,0 +1,209 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{trafiqueishon}
+\graphicspath{{../../}{../../logos/}}
+\encabezadocorto{Manual de configuración}
+\title{Trafiqueishon – Rutas de Juliaca: manual de configuración\\[0.4em]\large Variables, servidor de configuración y seguridad}
+\author{Hanco Pomari, Beto Cuquin\\Taza Condori, Josue Daniel\\Yujra Ramirez, Luis Fernando\\Mamani Flores, Eberth Paulo\\[0.8em]Universidad Nacional de Juliaca\\Carrera de Ingeniería de Software y Sistemas\\Formulación y Evaluación de Proyectos\\Docente: Roel Dante Gomes Apaza}
+\date{13 de diciembre de 2026}
+\pretitle{\begin{center}\includegraphics[height=2.1cm]{logo-universidad.png}\hspace{1.6cm}\includegraphics[height=2.2cm]{logo-carrera.png}\\[2cm]\LARGE\bfseries}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\section*{Resumen}
+Este manual explica cómo configurar Trafiqueishon – Rutas de Juliaca: dónde está cada parámetro (el archivo \texttt{.env}, el Docker Compose y el repositorio de configuración), qué hacen las variables de entorno, cómo funciona el servidor de configuración con sus perfiles local y de GitHub, cómo alternar entre el modo de demostración y el modo real, cómo prepararlo para Azure y qué precauciones de seguridad se necesitan. La instalación se explica en el manual de instalación, y el uso de la aplicación, en el manual de uso.
+
+\noindent\textit{Palabras clave:} configuración, variables de entorno, Spring Cloud Config, Docker Compose, seguridad
+
+\section{Introducción}
+Este documento sigue las normas de la séptima edición del manual de la American Psychological Association (2020). Explica \textbf{qué se puede configurar} en Trafiqueishon y dónde se cambia cada cosa, sin necesidad de modificar el código.
+
+\subsection{Dónde vive la configuración}
+La configuración está repartida en tres lugares, resumidos en la \autoref{tab:donde}. Conviene saber a cuál acudir antes de tocar algo.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{7.4cm}@{}}
+\caption{Los tres lugares de configuración}\label{tab:donde}\\
+\toprule
+Lugar & Archivo & Qué contiene\\
+\midrule
+\endhead
+Secretos y valores del entorno & \texttt{.env} (copia de \texttt{.env.example}) & Claves de las bases, usuario y token de GitHub, dirección de la página, modo de demostración.\\
+Orquestación & \texttt{docker-compose.yml} y \texttt{docker-compose.local.yml} & Qué contenedores existen, sus puertos y el orden de arranque.\\
+Configuración de cada servicio & Repositorio \texttt{trafiqueishon-rutas-juliaca-config}, carpeta \texttt{config-data/} & Un archivo \texttt{.yml} por servicio (conexión a su base, puertos, parámetros).\\
+\bottomrule
+\end{longtable}
+
+\subsection{Los servicios y sus puertos}
+La \autoref{tab:puertos} resume qué escucha en cada puerto. Solo el Gateway (8080) y la página (4200) deben ser visibles desde fuera de la máquina.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\caption{Puertos y bases de datos}\label{tab:puertos}\\
+\toprule
+Componente & Puerto & Base de datos & Exposición\\
+\midrule
+\endhead
+\texttt{ms-frontend} (página) & 4200 & -- & Pública\\
+\texttt{ms-gateway-server} & 8080 & -- & Pública (única puerta de la API)\\
+\texttt{ms-config-server} & 7070 & Repositorio Git & Interna; no abrir a internet\\
+\texttt{ms-eureka-server} & 8761 & -- & Interna; no abrir a internet\\
+\texttt{ms-rutas-service} & 8081 (8082) & PostgreSQL + PostGIS (5433 en local) & Interna\\
+\texttt{ms-flota-service} & 8083 & MySQL (3307 en local) & Interna\\
+\texttt{ms-seguimiento-service} & 8084 & Redis (6380 en local) & Interna\\
+\texttt{ms-pasajeros-service} & 8085 & MongoDB (27018 en local) & Interna\\
+\bottomrule
+\end{longtable}
+\section{Variables de entorno y configuración desde GitHub}
+Es la forma en que se despliega en un servidor real: el Config Server clona el repositorio de configuración con un token y los secretos se pasan por variables de entorno, no por archivos del repositorio.
+
+\subsection{Paso 1. Clonar solo el repositorio de código}
+\begin{figure}[H]
+\caption{Clonación del repositorio de código}\label{fig:clon-b}
+\begin{lstlisting}
+git clone https://github.com/Danielitosfera/trafiqueishon-rutas-juliaca.git
+cd trafiqueishon-rutas-juliaca
+\end{lstlisting}
+\end{figure}
+
+\subsection{Paso 2. Crear el archivo de secretos}
+Copie la plantilla y edítela. El archivo \texttt{.env} \textbf{nunca} debe subirse a Git.
+
+\begin{figure}[H]
+\caption{Creación del archivo \texttt{.env}}\label{fig:env}
+\begin{lstlisting}
+cp .env.example .env
+nano .env
+\end{lstlisting}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{10.8cm}@{}}
+\caption{Variables del archivo \texttt{.env}}\label{tab:env}\\
+\toprule
+Variable & Para qué sirve\\
+\midrule
+\endhead
+\texttt{DB\_PASSWORD} & Clave de PostgreSQL y de MySQL. Use una clave propia, no \texttt{123456}.\\
+\texttt{CONFIG\_PASSWORD} & Clave con la que los servicios (usuario \texttt{root}) piden su configuración al Config Server.\\
+\texttt{CONFIG\_GIT\_URI} & Dirección del repositorio de configuración (\texttt{https://github.com/…-config.git}).\\
+\texttt{CONFIG\_GIT\_USER} & Usuario de GitHub dueño del token.\\
+\texttt{CONFIG\_GIT\_TOKEN} & Token personal con permiso de solo lectura del repositorio de configuración.\\
+\texttt{FRONTEND\_URL} & Dirección desde la que se abre la página (la usa el Gateway para permitir el acceso, CORS).\\
+\texttt{SIMULACION} & \texttt{true} mueve 32 micros virtuales (demostración); en producción debe ser \texttt{false}.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Paso 3. Levantar y comprobar}
+\begin{figure}[H]
+\caption{Arranque con la configuración desde GitHub}\label{fig:up-b}
+\begin{lstlisting}
+docker compose up -d --build
+docker compose ps
+curl -s -u root:SU_CONFIG_PASSWORD localhost:7070/ms-seguimiento-service/development | head -c 400
+\end{lstlisting}
+\end{figure}
+
+La última orden debe devolver un JSON cuyo \texttt{name} es \texttt{ms-seguimiento-service} y cuyas fuentes mencionan el repositorio de GitHub. Si responde 401, el usuario o la clave no coinciden con \texttt{CONFIG\_PASSWORD}.
+
+\begin{nota}\textit{Nota.} Los volúmenes de las bases de datos conservan su clave original. Si cambia \texttt{DB\_PASSWORD} después de haber arrancado una vez, PostgreSQL y MySQL seguirán con la clave anterior y los servicios no podrán entrar (véase la \autoref{tab:fallas}).\end{nota}
+
+\section{El servidor de configuración}
+Los siete programas Java no guardan su configuración dentro del código: la piden al \textit{Config Server} (Spring, s.\,f.) cuando arrancan. Esto permite cambiar un valor sin recompilar.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{11.8cm}@{}}
+\caption{Perfiles del servidor de configuración}\label{tab:perfiles}\\
+\toprule
+Perfil & Cuándo se usa\\
+\midrule
+\endhead
+\texttt{native} & Prueba local (\texttt{docker-compose.local.yml}): lee la carpeta hermana \texttt{../trafiqueishon-rutas-juliaca-config}. No necesita internet.\\
+\texttt{git} (por defecto en el \texttt{docker-compose.yml}) & Despliegue real: clona el repositorio de configuración de GitHub con un token.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Cómo cambiar un valor}
+\begin{enumerate}
+\item Abra el archivo del servicio en \texttt{config-data/} (por ejemplo, \texttt{ms-seguimiento-service-development.yml}).
+\item Edite el valor y guarde.
+\item En local (perfil \texttt{native}) reinicie el servicio: \texttt{docker compose restart ms-seguimiento-service}. En GitHub (perfil \texttt{git}), suba el cambio con \texttt{git push} y reinicie el servicio.
+\end{enumerate}
+
+\begin{figure}[H]
+\caption{Comprobación de lo que entrega el Config Server}\label{fig:cfgcheck}
+\begin{lstlisting}
+curl -s -u root:SU_CONFIG_PASSWORD localhost:7070/ms-seguimiento-service/development | head -c 400
+\end{lstlisting}
+\end{figure}
+\section{Modo de demostración y modo real}
+La variable \texttt{SIMULACION} decide de dónde salen las micros del mapa.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{12.0cm}@{}}
+\caption{Valores de \texttt{SIMULACION}}\label{tab:sim}\\
+\toprule
+Valor & Efecto\\
+\midrule
+\endhead
+\texttt{true} & \texttt{ms-seguimiento-service} mueve 32 micros virtuales por los trazados. Es lo que se usa para la demostración, porque no hace falta que haya choferes.\\
+\texttt{false} & Solo se muestran micros que envían su posición real (\texttt{POST /seguimiento/posicion}). Es el valor de producción.\\
+\bottomrule
+\end{longtable}
+
+\begin{nota}\textit{Nota.} Otras dos variables dependen de dónde se publique la página: \texttt{FRONTEND\_URL} (la usa el Gateway para permitir el acceso desde esa dirección, CORS) y el argumento de construcción \texttt{API\_URL} (la dirección pública del Gateway que el navegador usará; se fija al compilar el frontend).\end{nota}
+\section{Despliegue en Azure}
+Para una máquina virtual de Azure (cuenta de estudiante) se usa la Opción B. Una máquina pequeña de 4 GB no alcanza; se recomienda una de 4 vCPU y 16 GB (por ejemplo, \texttt{Standard\_D4s\_v5}) con Ubuntu 24.04 y una IP pública fija (Microsoft, s.\,f.).
+
+\begin{enumerate}
+\item Crear la máquina y abrir en el grupo de seguridad solo los puertos 22, 80 y 8080. Los puertos 7070, 8761 y los de las bases \textbf{no} deben abrirse a internet.
+\item Instalar Docker: \texttt{curl -fsSL https://get.docker.com | sh} y agregar el usuario al grupo \texttt{docker}.
+\item Clonar el repositorio, crear el \texttt{.env} con claves reales y \texttt{SIMULACION=false}.
+\item Construir el frontend con la dirección pública del Gateway y levantar todo:
+\end{enumerate}
+
+\begin{figure}[H]
+\caption{Construcción del frontend para Azure}\label{fig:azure}
+\begin{lstlisting}
+docker compose build --build-arg API_URL=http://IP_PUBLICA:8080 ms-frontend
+docker compose up -d --build
+\end{lstlisting}
+\end{figure}
+
+Para ahorrar crédito, programe el apagado automático de la máquina a las 22:00 y su encendido a las 16:45; una máquina desasignada no cobra cómputo, solo el disco. Los contenedores tienen \texttt{restart: unless-stopped} y se levantan solos al encender. Antes de recibir usuarios reales falta, como mínimo, publicar con HTTPS, validar el inicio de sesión con Google y medir la carga; el detalle está en el archivo \texttt{AZURE.md} del repositorio.
+
+\section{Mantenimiento}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{9.8cm}@{}}
+\caption{Operaciones habituales}\label{tab:operaciones}\\
+\toprule
+Qué quiero hacer & Comando\\
+\midrule
+\endhead
+Ver los registros de un servicio & \texttt{docker compose logs -{}-tail 100 -f ms-rutas-service}\\
+Reiniciar un servicio & \texttt{docker compose restart ms-flota-service}\\
+Reconstruir tras cambiar código & \texttt{docker compose up -d -{}-build ms-frontend}\\
+Apagar conservando los datos & \texttt{docker compose down}\\
+Apagar y \textbf{borrar los datos} & \texttt{docker compose down -v}\\
+Actualizar la configuración & Subir el cambio al repositorio de configuración y reiniciar el servicio afectado.\\
+\bottomrule
+\end{longtable}
+
+\section{Seguridad de la configuración}
+\begin{itemize}
+\item \textbf{Claves reales.} Los valores \texttt{123456} del repositorio de configuración son solo de desarrollo; en un servidor se sobrescriben con \texttt{DB\_PASSWORD} y \texttt{CONFIG\_PASSWORD}.
+\item \textbf{El \texttt{.env} no se sube a Git.} Está en el \texttt{.gitignore}. Si un token se filtra, se revoca en GitHub.
+\item \textbf{Repositorio de configuración privado} y con un token de solo lectura.
+\item \textbf{Puertos cerrados.} No abra a internet el 7070, el 8761 ni los de las bases de datos.
+\item \textbf{HTTPS.} El GPS del celular y la instalación como aplicación exigen \texttt{https://}; se logra con un dominio y un servidor intermedio como Caddy.
+\item \textbf{Limitación conocida.} Esta versión \textbf{no tiene inicio de sesión} para las pantallas de administración (rutas, empresas y micros): quien conozca la dirección puede abrirlas. Antes de publicar el servicio hay que protegerlas (por ejemplo, validando un inicio de sesión en el Gateway). El ingreso con Google tampoco está integrado.
+\end{itemize}
+
+
+\begin{referencias}
+American Psychological Association. (2020). \textit{Publication manual of the American Psychological Association} (7.ª ed.). https://doi.org/10.1037/0000165-000
+
+Docker. (s.\,f.). \textit{Docker Compose overview}. Docker Docs. https://docs.docker.com/compose/
+
+Microsoft. (s.\,f.). \textit{Azure Virtual Machines documentation}. Microsoft Learn. https://learn.microsoft.com/azure/virtual-machines/
+
+Spring. (s.\,f.). \textit{Spring Cloud}. https://spring.io/projects/spring-cloud
+\end{referencias}
+
+\end{document}

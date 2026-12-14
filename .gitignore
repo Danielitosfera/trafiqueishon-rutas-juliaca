@@ -13,3 +13,9 @@ documentacion/latex/*.out
 documentacion/latex/*.toc
 documentacion/latex/*.pandoc.tex
 .~lock.*#
+
+# Entrega: material del curso de Dinamica de Sistemas y guiones internos (no se publican en GitHub)
+documentacion/entrega/dinamica/
+documentacion/latex/entrega/dinamica/
+documentacion/latex/entrega/*/Guion_y_Preguntas_Frecuentes.*
+documentacion/entrega/*/Guion_y_Preguntas_Frecuentes.*

@@ -61,6 +61,12 @@ ms-seguimiento-service (Redis)           ms-pasajeros-service (MongoDB)
 
 Reglas: placa y RUC únicos; una asignación exige chofer y micro de la misma empresa; la micro valida su `rutaId` contra `ms-rutas-service` (404 → se rechaza; servicio caído → se acepta y muestra "Servicio no disponible"). Al arrancar con la base vacía se cargan 8 líneas y 28 paraderos reales de Juliaca (la vuelta es el mismo camino al revés; se corrige con `PUT /ruta/{id}/trazado`).
 
+## Entrega final (web + móvil, GitHub, Linux y manuales)
+- **Aplicativo web y móvil:** la página Angular es una **PWA instalable** (manifiesto + service worker + íconos en `ms-frontend/public/`). Android: Chrome → *Instalar aplicación*; iPhone: Safari → *Agregar a pantalla de inicio*. Requiere abrirse por HTTPS. El service worker nunca guarda la API.
+- **Linux:** toda la pila se levanta con Docker Compose o con los scripts de `herramientas/`.
+- **Manuales (APA 7, LaTeX → PDF y DOCX):** `documentacion/entrega/formulacion/` con `Manual_Instalacion`, `Manual_Configuracion` y `Manual_Uso`, y las **21 diapositivas** (`Diapositivas_Trafiqueishon.pptx/.pdf`). Se regeneran con `documentacion/latex/herramientas/construir_entrega.py` y `node herramientas/diapositivas.js`.
+- **Guion y preguntas frecuentes** (material interno, no se publica): `python3 herramientas/construir_guion.py`.
+
 ## Probarlo en local (una ventana por microservicio)
 Requisitos: JDK 17+, Maven, Docker y una terminal gráfica. Angular usa una copia temporal de Node 22 (no toca tu Node).
 ```bash
