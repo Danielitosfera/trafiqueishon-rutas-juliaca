@@ -151,6 +151,60 @@ El primer script levanta solo las cuatro bases de datos en Docker. El segundo ab
 
 \section{Instalación en Windows y macOS}
 Trafiqueishon se probó en Linux. En Windows 10 u 11 funciona igual mediante Docker Desktop con WSL~2 (Docker, s.\,f.): instale Docker Desktop, abra una terminal de Ubuntu (WSL) y repita los pasos de la Opción A dentro de esa terminal. En macOS basta con Docker Desktop. Estas dos rutas \textbf{no se probaron} en esta entrega; la plataforma de referencia es Linux.
+\section{Despliegue y prueba en AWS}
+Esta sección lleva la aplicación a una máquina virtual de Amazon Web Services (AWS) para probarla fuera de la computadora local. Es una guía de pasos; \textbf{no se ejecutó en una cuenta de AWS al redactarla}, por lo que los nombres de los menús de AWS pueden variar y los precios deben confirmarse en la calculadora de AWS (Amazon Web Services, s.\,f.).
+
+\subsection{Qué máquina elegir}
+Se recomienda una instancia EC2 con 4 vCPU y 16 GB de memoria (por ejemplo \texttt{m6i.xlarge} o \texttt{t3.xlarge}) con Ubuntu Server 24.04, y un disco de 40 GB o más. Una de 4 GB no alcanza: la pila usa unos 2,2 GB solo en procesos Java, más las cuatro bases de datos. Si usa créditos de estudiante, \textbf{apague la instancia cuando no la use}: una instancia detenida no cobra cómputo, solo el disco.
+
+\subsection{Pasos}
+\begin{enumerate}
+\item \textbf{Crear la instancia.} En EC2 elija «Launch instance», la imagen Ubuntu 24.04, el tipo indicado y un par de claves (descargue el archivo \texttt{.pem}).
+\item \textbf{Grupo de seguridad.} Abra solo: el puerto 22 (SSH) \textbf{desde su IP}, el 80 y el 443 (web), y el 8080 (API) únicamente si no usará un dominio. \textbf{Nunca} abra el 7070, el 8761 ni los puertos de las bases de datos.
+\item \textbf{IP fija.} Asigne una Elastic IP a la instancia para que la dirección no cambie al apagarla.
+\item \textbf{Entrar y preparar.} Conéctese con \texttt{ssh -i clave.pem ubuntu@IP\_PUBLICA} e instale Git y Docker con los comandos de la sección de preparación del equipo.
+\item \textbf{Descargar el código} (los dos repositorios) y crear el \texttt{.env} a partir de \texttt{.env.example}, con claves reales: \texttt{DB\_PASSWORD}, \texttt{CONFIG\_PASSWORD}, \texttt{ADMIN\_CLAVE}, \texttt{JWT\_SECRETO} y \texttt{SIMULACION=false} (o \texttt{true} para una demostración).
+\item \textbf{Construir y levantar} indicando la dirección pública del API para el navegador:
+\end{enumerate}
+
+\begin{figure}[H]
+\caption{Construcción y arranque en AWS}\label{fig:aws}
+\begin{lstlisting}
+openssl rand -hex 32            # copie el resultado como JWT_SECRETO
+docker compose build --build-arg API_URL=http://IP_PUBLICA:8080 ms-frontend
+docker compose up -d --build
+docker compose ps               # deben verse 12 contenedores en "Up"
+\end{lstlisting}
+\end{figure}
+
+Espere uno o dos minutos y abra \texttt{http://IP\_PUBLICA:4200}. Entre como administrador con \texttt{ADMIN\_USUARIO} y \texttt{ADMIN\_CLAVE}.
+
+\subsection{HTTPS para el GPS y la instalación en el celular}
+El GPS y la instalación como aplicación exigen \texttt{https://}. Con un dominio propio, instale Caddy en la misma máquina, que obtiene el certificado solo (Caddy, s.\,f.). Con dos nombres, por ejemplo \texttt{rutas.midominio.pe} para la página y \texttt{api.midominio.pe} para el servicio, el archivo \texttt{/etc/caddy/Caddyfile} sería:
+
+\begin{figure}[H]
+\caption{Caddyfile de ejemplo}\label{fig:caddy}
+\begin{lstlisting}
+rutas.midominio.pe { reverse_proxy localhost:4200 }
+api.midominio.pe   { reverse_proxy localhost:8080 }
+\end{lstlisting}
+\end{figure}
+
+Entonces se construye el frontend con \texttt{-{}-build-arg API\_URL=https://api.midominio.pe}, en el \texttt{.env} se pone \texttt{FRONTEND\_URL=https://rutas.midominio.pe} y se cierra el puerto 8080 al exterior.
+
+\subsection{Probar la carga}
+Para medir cuántos usuarios aguanta \textit{esa} máquina, ejecute el generador de carga \textbf{desde otra computadora} (si corre en el mismo servidor, le quita recursos y el resultado engaña):
+
+\begin{figure}[H]
+\caption{Prueba de carga contra AWS}\label{fig:carga}
+\begin{lstlisting}
+pip install aiohttp
+API=http://IP_PUBLICA:8080 python3 herramientas/prueba_carga.py 300,600,1000 40
+\end{lstlisting}
+\end{figure}
+
+Imprime, por cada cantidad de usuarios, las peticiones por segundo, el porcentaje correcto y las latencias. Si todas las peticiones salen de una sola IP, suba temporalmente \texttt{LIMITE\_GENERAL} en el \texttt{.env}. La \autoref{tab:capacidad} del manual de configuración muestra lo medido en una computadora local, como referencia.
+
 \section{Qué probar una vez en marcha}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{11.6cm}@{}}
 \caption{Pruebas funcionales}\label{tab:pruebas}\\
@@ -216,7 +270,11 @@ Cuando Git pida contraseña, escriba el token personal de GitHub, no la clave de
 
 
 \begin{referencias}
+Amazon Web Services. (s.\,f.). \textit{Amazon EC2 documentation}. AWS Documentation. https://docs.aws.amazon.com/ec2/
+
 American Psychological Association. (2020). \textit{Publication manual of the American Psychological Association} (7.ª ed.). https://doi.org/10.1037/0000165-000
+
+Caddy. (s.\,f.). \textit{Automatic HTTPS}. Caddy Documentation. https://caddyserver.com/docs/automatic-https
 
 Docker. (s.\,f.). \textit{Docker Compose overview}. Docker Docs. https://docs.docker.com/compose/
 

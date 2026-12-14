@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
+import { silencioso } from '../interceptors/contexto';
 import { environment } from '../../environments/environment';
 
 export type Rol = 'ADMIN' | 'CHOFER';
@@ -21,11 +22,11 @@ export class AuthService {
   readonly token = computed(() => this.sesion()?.token ?? null);
 
   loginAdmin(usuario: string, clave: string): Observable<Sesion> {
-    return this.http.post<Sesion>(`${environment.apiUrl}/auth/login`, { usuario, clave }).pipe(tap(s => this.guardar(s)));
+    return this.http.post<Sesion>(`${environment.apiUrl}/auth/login`, { usuario, clave }, { context: silencioso() }).pipe(tap(s => this.guardar(s)));
   }
 
   loginChofer(codigo: string): Observable<Sesion> {
-    return this.http.post<Sesion>(`${environment.apiUrl}/auth/login`, { codigo }).pipe(tap(s => this.guardar(s)));
+    return this.http.post<Sesion>(`${environment.apiUrl}/auth/login`, { codigo }, { context: silencioso() }).pipe(tap(s => this.guardar(s)));
   }
 
   salir(): void {

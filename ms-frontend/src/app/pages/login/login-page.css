@@ -19,3 +19,7 @@ p { margin: 0; color: var(--suave); font-size: 14px; }
 .nota { color: var(--suave); }
 .boton, form button { display: block; text-align: center; padding: 11px 14px; border-radius: 10px; background: var(--acento); color: var(--sobre-acento); font-weight: 700; text-decoration: none; }
 form button:disabled { opacity: .5; cursor: not-allowed; }
+
+.boton.peligro, button.boton.peligro { background: var(--peligro); color: #fff; border: none; }
+button.boton { width: 100%; border: none; cursor: pointer; font-size: 15px; font-family: inherit; }
+button.boton:disabled { opacity: .5; cursor: not-allowed; }

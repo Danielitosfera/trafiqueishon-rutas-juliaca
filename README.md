@@ -65,6 +65,7 @@ Reglas: placa y RUC únicos; una asignación exige chofer y micro de la misma em
 - **Aplicativo web y móvil:** la página Angular es una **PWA instalable** (manifiesto + service worker + íconos en `ms-frontend/public/`). Android: Chrome → *Instalar aplicación*; iPhone: Safari → *Agregar a pantalla de inicio*. Requiere abrirse por HTTPS. El service worker nunca guarda la API.
 - **Linux:** toda la pila se levanta con Docker Compose o con los scripts de `herramientas/`.
 - **Manuales (APA 7, LaTeX → PDF y DOCX):** `documentacion/entrega/formulacion/` con `Manual_Instalacion`, `Manual_Configuracion` y `Manual_Uso`, y las **21 diapositivas** (`Diapositivas_Trafiqueishon.pptx/.pdf`). Se regeneran con `documentacion/latex/herramientas/construir_entrega.py` y `node herramientas/diapositivas.js`.
+- **Prueba de carga:** `python3 herramientas/prueba_carga.py 300,600,1000 40` (ver resultados en AZURE.md). **Despliegue en AWS** paso a paso: sección «Despliegue y prueba en AWS» del manual de instalación. **Cloudflare:** CLOUDFLARE.md.
 - **Guion y preguntas frecuentes** (material interno, no se publica): `python3 herramientas/construir_guion.py`.
 
 ## Probarlo en local (una ventana por microservicio)

@@ -149,6 +149,30 @@ Valor & Efecto\\
 \end{longtable}
 
 \begin{nota}\textit{Nota.} Otras dos variables dependen de dónde se publique la página: \texttt{FRONTEND\_URL} (la usa el Gateway para permitir el acceso desde esa dirección, CORS) y el argumento de construcción \texttt{API\_URL} (la dirección pública del Gateway que el navegador usará; se fija al compilar el frontend).\end{nota}
+\section{Acceso y seguridad}
+El sistema distingue tres modos: pasajero (sin cuenta), chofer (con código) y administrador (con usuario y clave). Toda la validación se hace en el Gateway: el administrador y el chofer reciben un \textit{token} firmado (HS256) que dura 8 horas, y el Gateway lo revisa en cada petición. Sin token solo se puede \textbf{leer} (rutas, paraderos, micros y seguimiento) y crear el alias del pasajero; cualquier cambio exige administrador, y enviar la posición exige chofer o administrador. Lo que no figura en las reglas exige administrador. Las variables de la \autoref{tab:varseg} se escriben en el \texttt{.env}.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\caption{Variables de acceso y seguridad}\label{tab:varseg}\\
+\toprule
+Variable & Valor por defecto & Qué controla\\
+\midrule
+\endhead
+\texttt{ADMIN\_USUARIO} & \texttt{admin} & Usuario del administrador.\\
+\texttt{ADMIN\_CLAVE} & (vacía) & Clave del administrador, mínimo 8 caracteres. Si queda vacía se genera una clave temporal que sale en el registro del Gateway (\texttt{docker compose logs ms-gateway-server}); no sirve para producción.\\
+\texttt{JWT\_SECRETO} & (vacío) & Secreto que firma las sesiones. Genérelo con \texttt{openssl rand -hex 32}. Si queda vacío se usa uno temporal y las sesiones se pierden al reiniciar.\\
+\texttt{SESION\_HORAS} & 8 & Duración de la sesión.\\
+\texttt{LIMITE\_GENERAL} & 6000 & Peticiones por minuto permitidas a cada IP. Es alto a propósito: en las redes móviles muchos celulares comparten una IP y cada usuario hace unas 40 por minuto.\\
+\texttt{LIMITE\_PASAJERO} & 10 & Altas de alias por minuto y por IP; evita que un robot llene la base.\\
+\texttt{CONFIAR\_CLOUDFLARE} & \texttt{false} & Poner \texttt{true} solo detrás de Cloudflare: así se lee la IP real del visitante.\\
+\texttt{DATOS\_DIR} & \texttt{/data} & Carpeta (volumen \texttt{gatewaydata}) donde se guardan los códigos de chofer.\\
+\bottomrule
+\end{longtable}
+
+Además, tras 5 claves o códigos erróneos desde una IP, esa IP se bloquea 5 minutos. Los códigos de chofer los emite y revoca el administrador desde «Choferes».
+
+\textbf{Límites de diseño.} Hay una sola cuenta de administrador. Los códigos de chofer, el contador de intentos y el limitador viven en el Gateway; por eso hoy debe haber \textbf{un solo Gateway}. Para tener varios habría que mover esos datos a Redis.
+
 \section{Despliegue en Azure}
 Para una máquina virtual de Azure (cuenta de estudiante) se usa la Opción B. Una máquina pequeña de 4 GB no alcanza; se recomienda una de 4 vCPU y 16 GB (por ejemplo, \texttt{Standard\_D4s\_v5}) con Ubuntu 24.04 y una IP pública fija (Microsoft, s.\,f.).
 
@@ -169,6 +193,41 @@ docker compose up -d --build
 
 Para ahorrar crédito, programe el apagado automático de la máquina a las 22:00 y su encendido a las 16:45; una máquina desasignada no cobra cómputo, solo el disco. Los contenedores tienen \texttt{restart: unless-stopped} y se levantan solos al encender. Antes de recibir usuarios reales falta, como mínimo, publicar con HTTPS, validar el inicio de sesión con Google y medir la carga; el detalle está en el archivo \texttt{AZURE.md} del repositorio.
 
+\section{Protección contra ataques de denegación de servicio con Cloudflare}
+Un servicio público puede ser tumbado enviándole muchas peticiones desde miles de direcciones. El límite por IP del Gateway frena abusos pequeños, pero \textbf{no} detiene un ataque de ese tamaño; para eso se coloca Cloudflare delante, que absorbe el tráfico malicioso antes de que llegue al servidor (Cloudflare, s.\,f.). No se probó contra un ataque real.
+
+\begin{enumerate}
+\item Necesita un dominio propio y una cuenta gratuita de Cloudflare; apunte los servidores de nombres del dominio a Cloudflare.
+\item Cree los registros DNS de la página y del API con el «proxy» activado (nube naranja).
+\item En SSL/TLS elija «Full (strict)» y active «Always Use HTTPS».
+\item En el firewall de AWS permita los puertos 80 y 443 \textbf{solo} desde los rangos de Cloudflare, para que nadie salte la protección.
+\item En el \texttt{.env} ponga \texttt{CONFIAR\_CLOUDFLARE=true}. Hágalo \textbf{solo} después del paso anterior: si el puerto está abierto a todos, cualquiera podría falsificar la cabecera \texttt{CF-Connecting-IP} y saltarse los límites.
+\item Cree reglas de límite de peticiones (\textit{rate limiting}): \texttt{/auth/login} a 10 por minuto por IP, las altas en \texttt{/pasajero} a 10 por minuto y el resto del API a un máximo amplio.
+\end{enumerate}
+La guía completa está en el archivo \texttt{CLOUDFLARE.md} del repositorio.
+
+\section{Capacidad medida}
+Se hizo una prueba de carga con el generador \texttt{herramientas/prueba\_carga.py}. Cada usuario virtual imita a un navegador abierto en el mapa: al entrar pide líneas, paraderos y aspecto de las micros; después, cada 3 segundos, pide las micros cercanas y, la mitad de ellos con una línea elegida, el tiempo de llegada de ida y vuelta. Se ejecutó en \textbf{una sola computadora portátil de 16 GB, con el generador en la misma máquina} y por \texttt{localhost}, con 32 micros simuladas.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\caption{Resultados de la prueba de carga local}\label{tab:capacidad}\\
+\toprule
+Usuarios simultáneos & Peticiones/s & Correctas & p95 & p99\\
+\midrule
+\endhead
+300 & 201 & 100 \% & 10 ms & 13 ms\\
+600 & 408 & 100 \% & 10 ms & 14 ms\\
+1\,000 & 699 & 100 \% & 10 ms & 17 ms\\
+1\,500 & 1\,013 & 100 \% & 43 ms & 102 ms\\
+1\,000 + 100 choferes & 722 & 100 \% & 31 ms & 63 ms\\
+2\,500 + 100 choferes & 1\,590 & 100 \% & 583 ms & 1\,058 ms\\
+\bottomrule
+\end{longtable}
+
+No hubo ningún error (ni 5xx, ni 429, ni tiempos agotados). Con 1\,500 usuarios ningún servicio superó el 60\,\% de un núcleo y los siete procesos Java sumaron unos 2,2 GB de memoria. El punto de quiebre está entre 1\,500 y 2\,500 usuarios en esa máquina. Al detener el servicio de rutas, las micros en vivo y los tiempos de llegada siguieron funcionando, y todo se recuperó solo al reiniciarlo.
+
+\textbf{Qué no demuestra.} No es una medición en AWS (sin red real, sin HTTPS, sin Cloudflare), no incluye cientos de micros reales ni el servicio del mapa de calles, y el generador competía por la CPU con el sistema. Antes de afirmar una capacidad en la nube hay que repetir la prueba desde otra máquina.
+
 \section{Mantenimiento}
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{9.8cm}@{}}
 \caption{Operaciones habituales}\label{tab:operaciones}\\
@@ -187,17 +246,19 @@ Actualizar la configuración & Subir el cambio al repositorio de configuración 
 
 \section{Seguridad de la configuración}
 \begin{itemize}
-\item \textbf{Claves reales.} Los valores \texttt{123456} del repositorio de configuración son solo de desarrollo; en un servidor se sobrescriben con \texttt{DB\_PASSWORD} y \texttt{CONFIG\_PASSWORD}.
+\item \textbf{Claves reales.} Los valores \texttt{123456} del repositorio de configuración son solo de desarrollo; en un servidor se sobrescriben con \texttt{DB\_PASSWORD}, \texttt{CONFIG\_PASSWORD}, \texttt{ADMIN\_CLAVE} y \texttt{JWT\_SECRETO}.
 \item \textbf{El \texttt{.env} no se sube a Git.} Está en el \texttt{.gitignore}. Si un token se filtra, se revoca en GitHub.
 \item \textbf{Repositorio de configuración privado} y con un token de solo lectura.
 \item \textbf{Puertos cerrados.} No abra a internet el 7070, el 8761 ni los de las bases de datos.
-\item \textbf{HTTPS.} El GPS del celular y la instalación como aplicación exigen \texttt{https://}; se logra con un dominio y un servidor intermedio como Caddy.
-\item \textbf{Limitación conocida.} Esta versión \textbf{no tiene inicio de sesión} para las pantallas de administración (rutas, empresas y micros): quien conozca la dirección puede abrirlas. Antes de publicar el servicio hay que protegerlas (por ejemplo, validando un inicio de sesión en el Gateway). El ingreso con Google tampoco está integrado.
+\item \textbf{HTTPS.} El GPS del celular y la instalación como aplicación exigen \texttt{https://}; se logra con un dominio y un servidor intermedio como Caddy o con Cloudflare.
+\item \textbf{Limitaciones conocidas.} Una sola cuenta de administrador; los códigos de chofer no caducan hasta que se revocan; el ingreso con Google no está integrado; el identificador del alias del pasajero se guarda en su navegador y quien lo conozca podría borrar ese alias.
 \end{itemize}
 
 
 \begin{referencias}
 American Psychological Association. (2020). \textit{Publication manual of the American Psychological Association} (7.ª ed.). https://doi.org/10.1037/0000165-000
+
+Cloudflare. (s.\,f.). \textit{DDoS protection}. Cloudflare Docs. https://developers.cloudflare.com/ddos-protection/
 
 Docker. (s.\,f.). \textit{Docker Compose overview}. Docker Docs. https://docs.docker.com/compose/
 

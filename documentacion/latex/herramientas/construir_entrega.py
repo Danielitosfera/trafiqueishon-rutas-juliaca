@@ -8,6 +8,8 @@ import os, re, shutil, subprocess, sys
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent.parent          # documentacion/latex
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contenido_nuevo as N
 SALIDA = AQUI.parent / "entrega"
 PANDOC = os.environ.get("PANDOC", "pandoc")
 BASE = ["Hanco Pomari, Beto Cuquin", "Taza Condori, Josue Daniel", "Yujra Ramirez, Luis Fernando", "Mamani Flores, Eberth Paulo"]
@@ -28,6 +30,13 @@ def seccion(texto, titulo):
 
 def referencias(texto):
     return re.search(r"\\begin\{referencias\}.*?\\end\{referencias\}", texto, re.S).group(0)
+
+def con_refs(refs, extra):
+    """Agrega referencias y deja el bloque en orden alfabetico (APA 7)."""
+    m = re.match(r"(\\begin\{referencias\})(.*)(\\end\{referencias\})", refs, re.S)
+    ents = [e.strip() for e in (m.group(2) + "\n\n" + extra).split("\n\n") if e.strip()]
+    ents.sort(key=lambda e: re.sub(r"[^a-z]", "", e.lower().replace("á", "a").replace("é", "e")))
+    return m.group(1) + "\n" + "\n\n".join(ents) + "\n" + m.group(3)
 
 def marco(titulo_corto, titulo, subtitulo, cuerpo, refs, curso, docente, autores):
     autoria = "\\\\".join(autores) + "\\\\[0.8em]Universidad Nacional de Juliaca\\\\Carrera de Ingeniería de Software y Sistemas\\\\" + curso + "\\\\Docente: " + docente
@@ -79,11 +88,11 @@ Este manual explica cómo instalar y poner en marcha Trafiqueishon – Rutas de 
 
 """
     cuerpo = res + seccion(ejec, "Introducción") + PREP_LINUX + seccion(ejec, "Opción A: Docker Compose en la computadora") \
-        + seccion(ejec, "Opción C: una ventana de terminal por servicio") + WINDOWS + seccion(ejec, "Qué probar una vez en marcha") \
+        + seccion(ejec, "Opción C: una ventana de terminal por servicio") + WINDOWS + N.AWS + seccion(ejec, "Qué probar una vez en marcha") \
         + seccion(ejec, "Pruebas automáticas") + seccion(ejec, "Problemas frecuentes") + seccion(ejec, "Subir los cambios a GitHub")
     cuerpo = cuerpo.replace(r"\section{Opción A: Docker Compose en la computadora}", r"\section{Instalación con Docker Compose}") \
                    .replace(r"\section{Opción C: una ventana de terminal por servicio}", r"\section{Instalación con una ventana por servicio}")
-    return marco("Manual de instalación", "Trafiqueishon – Rutas de Juliaca: manual de instalación", "Instalación y puesta en marcha en Linux", cuerpo, referencias(ejec), curso, docente, autores)
+    return marco("Manual de instalación", "Trafiqueishon – Rutas de Juliaca: manual de instalación", "Instalación y puesta en marcha en Linux", cuerpo, con_refs(referencias(ejec), N.REFS_EXTRA_INSTAL), curso, docente, autores)
 
 # ───────────── Manual de configuración ─────────────
 INTRO_CFG = r"""\section{Introducción}
@@ -187,7 +196,7 @@ Este manual explica cómo configurar Trafiqueishon – Rutas de Juliaca: dónde 
 """
     optb = seccion(ejec, "Opción B: Docker Compose leyendo la configuración de GitHub").replace(
         r"\section{Opción B: Docker Compose leyendo la configuración de GitHub}", r"\section{Variables de entorno y configuración desde GitHub}")
-    cuerpo = res + INTRO_CFG + optb + CONFIG_SERVER + DEMO + seccion(ejec, "Despliegue en Azure") + seccion(ejec, "Mantenimiento") + SEGURIDAD
+    cuerpo = res + INTRO_CFG + optb + CONFIG_SERVER + DEMO + N.ACCESO_CFG + seccion(ejec, "Despliegue en Azure") + N.CLOUDFLARE_CFG + N.CAPACIDAD_CFG + seccion(ejec, "Mantenimiento") + N.SEGURIDAD_NUEVA
     refs = r"""\begin{referencias}
 American Psychological Association. (2020). \textit{Publication manual of the American Psychological Association} (7.ª ed.). https://doi.org/10.1037/0000165-000
 
@@ -197,6 +206,7 @@ Microsoft. (s.\,f.). \textit{Azure Virtual Machines documentation}. Microsoft Le
 
 Spring. (s.\,f.). \textit{Spring Cloud}. https://spring.io/projects/spring-cloud
 \end{referencias}"""
+    refs = con_refs(refs, N.REFS_EXTRA_CFG)
     return marco("Manual de configuración", "Trafiqueishon – Rutas de Juliaca: manual de configuración", "Variables, servidor de configuración y seguridad", cuerpo, refs, curso, docente, autores)
 
 # ───────────── Manual de uso ─────────────
@@ -218,7 +228,19 @@ Después de instalarla, el ícono «Rutas Juliaca» abre el mapa a pantalla comp
 """
 def uso(curso, docente, autores):
     cuerpo = usu[usu.index(r"\section*{Resumen}"):usu.index(r"\begin{referencias}")]
-    cuerpo = cuerpo.replace(r"\section{Guía del administrador}", PWA + "\n" + r"\section{Guía del administrador}", 1)
+    def reemplazar(texto, desde, hasta, nuevo):
+        i = texto.index(desde); j = texto.index(hasta, i)
+        return texto[:i] + nuevo + texto[j:]
+    cuerpo = reemplazar(cuerpo, r"\subsection{¿Para quién es este manual?}", r"\subsection{Palabras que se usan", N.ROLES)
+    cuerpo = cuerpo.replace(r"\section{Guía del pasajero}", N.COMO_ENTRAR + r"\section{Guía del pasajero}", 1)
+    cuerpo = cuerpo.replace(r"\subsection{Decir dónde está}", N.BOTONES_MAPA + "\n" + r"\subsection{Decir dónde está}", 1)
+    cuerpo = cuerpo.replace(r"\subsection{Usarlo en el celular}", N.ALIAS_PASAJERO + r"\subsection{Usarlo en el celular}", 1)
+    cuerpo = reemplazar(cuerpo, r"\section{Guía del administrador}", r"\subsection{Rutas}", N.GUIA_CHOFER + N.ADMIN_INTRO + N.ADMIN_BOTONES)
+    cuerpo = cuerpo.replace(r"\section{Datos y privacidad}", N.CHOFERES_ADMIN + r"\section{Datos y privacidad}", 1)
+    cuerpo = reemplazar(cuerpo, r"\section{Datos y privacidad}", r"\section{Problemas frecuentes}", N.DATOS_PRIV)
+    filas = "".join(" & ".join(f) + "\\\\\n" for f in N.FILAS_PROBLEMAS)
+    k = cuerpo.rindex(r"\bottomrule"); cuerpo = cuerpo[:k] + filas + cuerpo[k:]
+    cuerpo = cuerpo.replace(r"\section{Guía del chofer}", PWA + "\n" + r"\section{Guía del chofer}", 1)
     cuerpo = cuerpo.replace("Este manual explica, con palabras sencillas", "Este manual de uso explica, con palabras sencillas", 1)
     return marco("Manual de uso", "Trafiqueishon – Rutas de Juliaca: manual de uso", "¿Mi micro va a pasar y cuánto falta?", cuerpo, referencias(usu), curso, docente, autores)
 

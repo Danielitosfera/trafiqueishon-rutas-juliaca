@@ -24,16 +24,17 @@ Este documento sigue las normas de la séptima edición del manual de la America
 Es una página web, sin nada que instalar, pensada para quien espera una micro en Juliaca. Responde dos preguntas: \textit{¿mi micro va a pasar?} y \textit{¿cuánto falta?}. Para ello dibuja el mapa de las calles de la ciudad con los datos de OpenStreetMap (OpenStreetMap contributors, s.\,f.), muestra las cinco rutas más cercanas al pasajero, el recorrido de ida y de vuelta de la ruta elegida, sus paraderos y las micros que están circulando, y avisa cuando no conviene esperar.
 
 \subsection{¿Para quién es este manual?}
-Para dos tipos de personas, como resume la \autoref{tab:roles}.
+Para tres tipos de personas, como resume la \autoref{tab:roles}. Los tres entran por la misma página y eligen su modo en la pantalla «Ingresar».
 
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.4cm}@{}}
 \caption{Roles y pantallas de Trafiqueishon}\label{tab:roles}\\
 \toprule
-Rol & Para qué usa el sistema & Dirección & Acceso\\
+Rol & Para qué usa el sistema & Dirección & Cómo entra\\
 \midrule
 \endhead
-Pasajero & Ver las micros en el mapa, saber cuánto falta para la suya y si conviene esperar. & \texttt{/mapa} (página principal) & Libre, sin cuenta\\
-Administrador & Registrar rutas, empresas y micros, y cambiar cómo se ve cada micro. & \texttt{/rutas}, \texttt{/empresas}, \texttt{/micros} & Desde el menú «⋯» del panel\\
+Pasajero & Ver las micros en el mapa, saber cuánto falta para la suya y si conviene esperar. & \texttt{/mapa} & Sin cuenta: recibe un alias anónimo\\
+Chofer & Compartir la posición de su micro mientras trabaja. & \texttt{/chofer} & Con un código de 8 caracteres que le da el administrador\\
+Administrador & Registrar rutas, empresas y micros, y dar o quitar el acceso a los choferes. & \texttt{/rutas}, \texttt{/empresas}, \texttt{/micros}, \texttt{/choferes} & Con usuario y clave\\
 \bottomrule
 \end{longtable}
 
@@ -62,6 +63,47 @@ Cartel & Letrero que algunas micros llevan en el parabrisas con su destino (por 
 \item Un celular, tableta o computador con un navegador moderno (Chrome, Firefox, Edge o Safari) y conexión a internet.
 \item Para que el celular use su ubicación real, la página debe abrirse por \texttt{https://}: el GPS solo funciona en esas páginas (Mozilla, s.\,f.). Si no desea o no puede dar su ubicación, puede tocar el mapa para marcar dónde está.
 \end{itemize}
+
+\section{Cómo entrar: los tres modos}
+Al pulsar «Ingresar» en el menú «⋯» del panel del mapa se abre la pantalla de la \autoref{fig:ingreso1}. Arriba hay tres pestañas: «Pasajero», «Chofer» y «Administrador». Cada una se explica a continuación.
+
+\begin{figure}[H]
+\caption{Pantalla «Ingresar» en la pestaña Pasajero}\label{fig:ingreso1}
+\includegraphics[width=0.55\linewidth]{capturas/ingreso_pasajero.png}
+\end{figure}
+
+\subsection{Pestaña Pasajero}
+El pasajero \textbf{no necesita cuenta}. La aplicación le asigna un alias anónimo (por ejemplo \textit{pasajero-k3x9ab}) la primera vez que elige una línea, no al abrir la página. En esta pestaña hay tres controles (\autoref{tab:ingresop}).
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{9.6cm}@{}}
+\caption{Controles de la pestaña Pasajero}\label{tab:ingresop}\\
+\toprule
+Control & Qué hace\\
+\midrule
+\endhead
+Casilla «Ayudar a mejorar la aplicación» & Si la marca, la aplicación guarda, \textbf{sin su nombre}, qué líneas y paraderos consulta. Esa información ayuda a mejorar las rutas. Viene desmarcada; puede desmarcarla cuando quiera. Los datos se borran solos a los 90 días.\\
+Enlace «Borrar mis datos» & Aparece cuando ya existe un alias. Elimina el alias del servidor y lo guardado en su navegador.\\
+Botón «Ver el mapa» & Lleva al mapa. También sirve «‹ Volver al mapa».\\
+\bottomrule
+\end{longtable}
+
+\subsection{Pestaña Chofer}
+El chofer escribe el código de 8 caracteres que le entregó el administrador de su empresa y pulsa «Entrar como chofer» (\autoref{fig:ingreso2}). El botón se activa recién cuando el código tiene 8 caracteres. Si el código no existe o fue retirado, aparece un mensaje en rojo.
+
+\begin{figure}[H]
+\caption{Pestaña Chofer}\label{fig:ingreso2}
+\includegraphics[width=0.55\linewidth]{capturas/ingreso_chofer.png}
+\end{figure}
+
+\subsection{Pestaña Administrador}
+El administrador escribe su usuario y su clave y pulsa «Entrar como administrador». Si algún dato es incorrecto aparece el mensaje «Usuario, clave o código incorrectos» (\autoref{fig:ingreso3}).
+
+\begin{figure}[H]
+\caption{Pestaña Administrador con una clave incorrecta}\label{fig:ingreso3}
+\includegraphics[width=0.55\linewidth]{capturas/ingreso_error.png}
+\end{figure}
+
+\begin{nota}\textit{Nota de seguridad.} Después de 5 intentos fallidos desde la misma conexión, el acceso se bloquea 5 minutos y aparece el aviso «Demasiados intentos». La sesión dura 8 horas; después hay que volver a ingresar. Para cerrarla antes, use «Salir» en la barra superior.\end{nota}
 
 \section{Guía del pasajero}
 No necesita cuenta ni contraseña. Basta con abrir la dirección del servicio en el navegador.
@@ -92,6 +134,54 @@ Botón redondo de mira & Abajo a la derecha: centra el mapa en su ubicación.\\
 Botón «‹» & Esconde el panel para ver todo el mapa; el botón «Líneas» lo vuelve a mostrar.\\
 \bottomrule
 \end{longtable}
+
+\subsection{Qué hace cada botón del mapa}
+La \autoref{fig:botones} numera los controles de la pantalla principal y la \autoref{tab:botones} explica cada uno.
+
+\begin{figure}[H]
+\caption{Controles de la pantalla principal (los números se explican en la tabla)}\label{fig:botones}
+\includegraphics[width=\linewidth]{capturas/mapa_botones.png}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{9.8cm}@{}}
+\caption{Qué hace cada control de la pantalla principal}\label{tab:botones}\\
+\toprule
+N.º & Control & Qué hace\\
+\midrule
+\endhead
+1 & Etiqueta «En vivo» & Muestra el estado de la conexión: «En vivo» (verde) si llegan datos, «Conectando…» al inicio o «Sin señal» si se perdió internet. Se recupera sola.\\
+2 & Botón «⋯» & Abre el menú pequeño: «Ingresar» (o las pantallas de su rol si ya inició sesión) y «Tema», que cambia entre clásico, oscuro y claro.\\
+3 & Botón «‹» & Esconde el panel para ver más mapa. Para traerlo de nuevo se pulsa el botón «Líneas» que aparece arriba a la izquierda.\\
+4 & Recuadros «micros en ruta» y «líneas cerca» & El primero cuenta las micros que están transmitiendo ahora. El segundo, cuántas de las cinco líneas más cercanas se muestran.\\
+5 & «Usar mi ubicación» & Pide permiso al navegador para usar el GPS. Si no lo da, toque el mapa donde está: el punto se fija ahí y se calcula todo desde ese lugar.\\
+6 & Buscador «Buscar línea…» & Filtra la lista mientras escribe (por ejemplo «3» o parte del nombre). Borre el texto para ver todas.\\
+7 & Tarjeta «Micro más cercana a ti» & Indica qué micro está más cerca, a cuántos metros, en cuántos minutos llegaría y su velocidad. Al tocarla, el mapa se acerca a esa micro.\\
+8 & Tarjeta de cada línea & Al tocarla se elige la línea: se dibuja su recorrido y se despliegan sus detalles (\autoref{fig:botones2}). Al tocarla otra vez se cierra.\\
+9 & Botón de mira & Devuelve el mapa a su ubicación.\\
+10 & Botones «+» y «−» & Acercan y alejan el mapa. El zoom está limitado a la zona de Juliaca.\\
+\bottomrule
+\end{longtable}
+
+Al elegir una línea se despliega el detalle de la \autoref{fig:botones2}, que se explica en la \autoref{tab:botones2}.
+
+\begin{figure}[H]
+\caption{Detalle de una línea elegida}\label{fig:botones2}
+\includegraphics[width=\linewidth]{capturas/mapa_linea_botones.png}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.0cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{9.6cm}@{}}
+\caption{Qué muestra el detalle de una línea}\label{tab:botones2}\\
+\toprule
+N.º & Elemento & Qué significa\\
+\midrule
+\endhead
+1 & Botones «Ida y vuelta», «Ida», «Vuelta» & Eligen qué sentido del recorrido se dibuja y se calcula. «Ida y vuelta» muestra ambos.\\
+2 & «Tu paradero: … · N m» & Es el paradero de esa línea más cercano a usted y a cuántos metros está.\\
+3 & Número grande en minutos & Cuánto falta para que llegue la próxima micro a ese paradero y cuál es (por ejemplo «7 min · llega la SIM-L7I1»). Debajo, el mensaje «Próxima micro en 7 min». Si no viene ninguna o tarda más de 20 minutos, avisa que no conviene esperar.\\
+4 & Lista «Paraderos» & Los paraderos del sentido elegido, en orden. Debajo aparece «Micros en esta línea»; al tocar una micro, el mapa se acerca a ella.\\
+\bottomrule
+\end{longtable}
+
 
 \subsection{Decir dónde está}
 Hay dos maneras, y puede cambiar de una a otra cuando quiera:
@@ -176,6 +266,9 @@ Toque el botón «⋯» del panel y luego «Tema». Cada toque pasa al siguiente
 \includegraphics[width=\linewidth]{capturas/mapa_claro.png}
 \end{figure}
 
+\subsection{Su alias anónimo}
+Sin que usted haga nada, la primera vez que elige una línea la aplicación crea un alias del tipo \textit{pasajero-k3x9ab} y lo guarda solo en su navegador. No contiene su nombre ni su ubicación. Si activó «Ayudar a mejorar la aplicación» en la pantalla «Ingresar», el servicio guarda además qué línea y qué paradero consultó, para estudiar dónde hace falta mejorar el servicio. Puede apagarlo o pulsar «Borrar mis datos» cuando quiera.
+
 \subsection{Usarlo en el celular}
 En pantallas angostas el panel sube desde abajo y ocupa un poco más de la mitad de la pantalla; el mapa queda arriba. El botón «‹» esconde el panel y el botón «Líneas» lo vuelve a abrir (\autoref{fig:celular}).
 
@@ -200,10 +293,69 @@ iPhone (Safari) & Abra la dirección. Toque el botón Compartir y elija «Agrega
 
 Después de instalarla, el ícono «Rutas Juliaca» abre el mapa a pantalla completa. Los tiempos y las posiciones de las micros siempre se piden en vivo; solo la carcasa de la aplicación se guarda para abrir más rápido.
 
-\section{Guía del administrador}
-Las pantallas de administración se abren desde el menú «⋯» del panel del mapa (opciones «Rutas», «Empresas» y «Micros»). Arriba aparece una barra con esas opciones y el botón «Tema». Los datos que se guardan aquí son los que ven los pasajeros.
+\section{Guía del chofer}
+Esta pantalla sirve para que el pasajero vea la micro en el mapa. Para usarla, el administrador debe haberle entregado un código y haber registrado su micro con una ruta asignada.
 
-\begin{nota}\textit{Nota.} Esta versión no incluye inicio de sesión para el administrador: cualquier persona que conozca la dirección puede abrir esas pantallas. Antes de publicar el servicio en internet se debe proteger el acceso (véase la sección de datos y privacidad).\end{nota}
+\subsection{Entrar}
+En «Ingresar», pestaña «Chofer», escriba el código y pulse «Entrar como chofer». Se abre la pantalla de la \autoref{fig:chofer1}, que saluda con su nombre.
+
+\begin{figure}[H]
+\caption{Pantalla del chofer antes de empezar}\label{fig:chofer1}
+\includegraphics[width=0.5\linewidth]{capturas/chofer_inicio.png}
+\end{figure}
+
+\subsection{Compartir la posición}
+\begin{enumerate}
+\item En «Tu micro» elija su placa. Solo aparecen micros operativas con una ruta asignada.
+\item En «Sentido» elija «Ida» o «Vuelta» según hacia dónde va.
+\item Pulse «Iniciar recorrido». El navegador pedirá permiso para usar el GPS: acepte (la página debe abrirse por \texttt{https://}).
+\item Mientras funciona, la pantalla dice «Transmitiendo tu posición» y cuenta los envíos (\autoref{fig:chofer2}). Cada 4 segundos se envía su posición y su velocidad.
+\item Al terminar el turno pulse «Terminar recorrido». Su micro deja de verse en el mapa a los 90 segundos.
+\end{enumerate}
+
+\begin{figure}[H]
+\caption{Pantalla del chofer transmitiendo}\label{fig:chofer2}
+\includegraphics[width=0.5\linewidth]{capturas/chofer_transmitiendo.png}
+\end{figure}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{10.0cm}@{}}
+\caption{Controles de la pantalla del chofer}\label{tab:chofer}\\
+\toprule
+Control & Qué hace\\
+\midrule
+\endhead
+Lista «Tu micro» & Elige la unidad que conduce. Se bloquea mientras transmite.\\
+Lista «Sentido» & Dice si va de ida o de vuelta. Si cambia de sentido, termine el recorrido y empiece otro.\\
+Botón «Iniciar recorrido» & Empieza a enviar la posición. Está desactivado hasta que elija una micro.\\
+Botón rojo «Terminar recorrido» & Deja de enviar la posición y libera la pantalla.\\
+Enlace «Cerrar sesión» & Cierra su sesión en este teléfono.\\
+Enlace «‹ Ver el mapa» & Muestra el mapa como lo ve un pasajero.\\
+\bottomrule
+\end{longtable}
+
+\begin{nota}\textit{Consejos.} Mantenga la pantalla encendida mientras conduce (la aplicación intenta evitar que se apague). Solo se comparte la posición de la micro, nunca la de los pasajeros. Si el mensaje dice «Tu código ya no es válido», el administrador retiró su acceso: vuelva a ingresar o consulte con él. Si dice «Permiso de ubicación denegado», active la ubicación para esta página en el navegador.\end{nota}
+
+\section{Guía del administrador}
+El administrador entra por «Ingresar», pestaña «Administrador». Al entrar aparece una barra superior con «Mapa», «Rutas», «Empresas», «Micros», «Choferes», «Salir» y «Tema». Los datos que se guardan aquí son los que ven los pasajeros y los choferes.
+
+\begin{nota}\textit{Nota.} Estas pantallas ya no se abren sin sesión: si alguien escribe la dirección sin haber ingresado, vuelve a «Ingresar». Además, el servidor rechaza cualquier cambio que no venga de un administrador, aunque se intente por otra vía. La cuenta del administrador es una sola y se define al instalar (véase el manual de configuración).\end{nota}
+
+\subsection{Botones que se repiten en las pantallas del administrador}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{11.0cm}@{}}
+\caption{Botones comunes}\label{tab:botonesadmin}\\
+\toprule
+Botón & Qué hace\\
+\midrule
+\endhead
+Guardar & Crea un registro nuevo con los datos escritos. Si falta algo, el formulario marca el campo en rojo.\\
+Editar & Carga la fila en el formulario para modificarla. El botón cambia a «Actualizar».\\
+Actualizar & Guarda los cambios de la fila que está editando.\\
+Cancelar & Descarta la edición y deja el formulario vacío.\\
+Eliminar / Revocar & Borra el registro (en choferes, retira el acceso). Pide confirmación cuando el cambio no se puede deshacer.\\
+Salir (usuario) & Cierra la sesión del administrador y vuelve al mapa.\\
+Tema & Alterna entre los temas clásico, oscuro y claro.\\
+\bottomrule
+\end{longtable}
 
 \subsection{Rutas}
 En «Rutas» se ve la lista con color, código y nombre (\autoref{fig:rutas}). Para crear una, escriba el código (por ejemplo «L4»), el nombre (por ejemplo «Terminal Terrestre ⇄ Universidad Andina») y elija un color; pulse «Guardar». Para cambiar una ruta, pulse «Editar» en su fila, modifique y pulse «Actualizar»; «Cancelar» deja todo como estaba. «Eliminar» borra la ruta.
@@ -253,12 +405,28 @@ Al pulsar «Guardar», la micro cambia de aspecto en el mapa de todos los pasaje
 
 \begin{nota}\textit{Nota.} El sistema rechaza los colores que no tengan el formato \texttt{\#rrggbb}, los carteles de más de 24 letras y los números de línea de más de 6 caracteres, y avisa del error con un mensaje rojo en pantalla.\end{nota}
 
+\subsection{Choferes: dar y quitar acceso}
+En «Choferes» el administrador genera el código con el que cada conductor entra a su pantalla (\autoref{fig:choferes}).
+
+\begin{figure}[H]
+\caption{Pantalla de choferes del administrador}\label{fig:choferes}
+\includegraphics[width=\linewidth]{capturas/choferes.png}
+\end{figure}
+
+\begin{enumerate}
+\item Escriba el nombre del chofer y pulse «Generar código». Aparece un aviso verde con el código de 8 caracteres (por ejemplo «K7M2QX9A»); también queda en la tabla.
+\item Entregue el código al chofer \textbf{en persona}. Tiene letras y números que no se confunden (sin 0, O, 1 ni I).
+\item Para quitar el acceso, pulse «Revocar» en su fila. La sesión de ese chofer se cierra de inmediato, aunque tenga el teléfono abierto.
+\end{enumerate}
+Después, en «Micros», asigne a cada micro su ruta; sin ruta, la micro no aparece en la lista del chofer.
+
 \section{Datos y privacidad}
 \begin{itemize}
 \item El mapa del pasajero \textbf{no pide cuenta ni guarda su ubicación}. Su posición se usa en su navegador y se envía al servicio solo para calcular las líneas y los tiempos cercanos; no se almacena.
-\item El servicio puede guardar un perfil anónimo (un alias) con líneas favoritas y, \textbf{solo si usted lo activa}, un historial de viajes. Ese historial se borra solo a los 90 días y puede desactivarse o eliminarse junto con la cuenta en cualquier momento.
-\item Las micros dejan de mostrarse automáticamente si no transmiten por 90 segundos.
-\item El inicio de sesión con Google todavía no está integrado en esta versión.
+\item El pasajero es anónimo: recibe un alias sin nombre. El historial de líneas consultadas \textbf{solo se guarda si activa «Ayudar a mejorar la aplicación»}; se borra solo a los 90 días y puede apagarse o eliminarse con «Borrar mis datos» en cualquier momento.
+\item Del chofer se guarda únicamente su nombre y su código, y la posición de la micro mientras transmite. Esa posición caduca a los 90 segundos.
+\item Las claves del administrador no se guardan en la base de datos: se definen al instalar y las sesiones duran 8 horas.
+\item El ingreso con Google no está integrado en esta versión.
 \end{itemize}
 
 \section{Problemas frecuentes}
@@ -276,6 +444,11 @@ La ubicación aparece lejos de mí. & Use el botón «Usar mi ubicación» de nu
 Una línea dice «Sin servicio». & No hay micros transmitiendo en ese momento (por ejemplo, fuera del horario de operación). Pruebe con otra línea.\\
 Todo se ve muy chico o muy lejos. & Use los botones «+» y «−» o toque el botón de mira para volver a su ubicación.\\
 La micro nueva no cambió de color. & Los cambios de aspecto tardan hasta un minuto en verse; recargue la página.\\
+No puedo entrar como administrador: «Demasiados intentos». & Se equivocó 5 veces. Espere 5 minutos e inténtelo de nuevo con la clave correcta.\\
+Dice «Usuario, clave o código incorrectos». & Revise mayúsculas y minúsculas. Si es chofer, pida al administrador que verifique su código.\\
+Estaba conectado y me devolvió a «Ingresar». & La sesión duró 8 horas o el acceso fue retirado. Vuelva a ingresar.\\
+Mi micro no aparece en la lista del chofer. & La micro debe estar «OPERATIVO» y tener una ruta asignada en la pantalla «Micros».\\
+«Permiso de ubicación denegado» en la pantalla del chofer. & Active la ubicación para la página en el navegador. La página debe abrirse por https://.\\
 \bottomrule
 \end{longtable}
 

@@ -107,18 +107,18 @@ async function construir(clave) {
     lista(s, ["Ida y vuelta de la línea", "«Próxima micro en N min»", "Aviso si no conviene esperar", "Tiempo medido sobre el recorrido"], { x: 0.6, y: 1.5, w: 2.5, h: 3.2, fontSize: 15 });
   }
   { // 5
-    const s = contenido(0, "Uso · El administrador", "El administrador registra rutas, empresas y micros. Cada micro se puede personalizar: tipo, pintura, colores, cartel y línea, con vista previa en vivo. El pasajero ve el cambio en menos de un minuto.");
+    const s = contenido(0, "Uso · El administrador", "El administrador entra con usuario y clave. Registra rutas, empresas y micros, y da a cada chofer un código de acceso que puede retirar cuando quiera. Cada micro se personaliza con vista previa en vivo y el pasajero ve el cambio en menos de un minuto.");
     foto(s, "micros_formulario.png", 0.6, 1.3, 5.7, 3.6, "Formulario de micros con vista previa de su aspecto");
-    lista(s, ["Rutas, empresas y micros", "Tipo: bus, custer o combi", "Pintura, colores y cartel", "Se ve en el mapa en menos de 1 min"], { x: 6.7, y: 1.5, w: 2.7, h: 3.2, fontSize: 15 });
+    lista(s, ["Rutas, empresas y micros", "Códigos para los choferes", "Tipo, pintura, colores y cartel", "Se ve en el mapa en menos de 1 min"], { x: 6.7, y: 1.5, w: 2.7, h: 3.2, fontSize: 15 });
   }
   { // 6
-    const s = contenido(0, "Quién entra y cómo", "El pasajero no necesita cuenta. El administrador usa las pantallas de rutas, empresas y micros desde el menú. Hoy esas pantallas no tienen inicio de sesión: es la principal limitación de seguridad y está declarada. Los choferes todavía no tienen pantalla: envían su posición por la API.");
-    tabla(s, [["Rol", "Pantalla", "Acceso hoy"],
-      ["Pasajero", "/mapa", "Libre, sin cuenta"],
-      ["Administrador", "/rutas /empresas /micros", "Sin inicio de sesión (pendiente)"],
-      ["Chofer", "API: POST /seguimiento/posicion", "Sin pantalla (pendiente)"]],
-      { x: 0.6, y: 1.5, w: 8.8, colW: [2.2, 3.6, 3.0], rowH: 0.55 });
-    T(s, "Privacidad: no se guarda la ubicación del pasajero; el historial es opcional y se borra a los 90 días.", { x: 0.6, y: 4.0, w: 8.8, h: 0.6, fontSize: 15, color: MUT });
+    const s = contenido(0, "Quién entra y cómo", "Hay tres modos de entrar. El pasajero no necesita cuenta: recibe un alias anónimo. El chofer entra con un código de 8 caracteres que le da el administrador y comparte la posición de su micro. El administrador entra con usuario y clave; tras 5 intentos fallidos se bloquea 5 minutos. El servidor valida cada petición, no solo la pantalla.");
+    tabla(s, [["Rol", "Pantalla", "Cómo entra"],
+      ["Pasajero", "/mapa", "Libre: alias anónimo, sin cuenta"],
+      ["Chofer", "/chofer", "Código de 8 caracteres"],
+      ["Administrador", "/rutas /empresas /micros /choferes", "Usuario y clave (sesión de 8 h)"]],
+      { x: 0.6, y: 1.5, w: 8.8, colW: [1.9, 3.7, 3.2], rowH: 0.55 });
+    T(s, "Privacidad: no se guarda la ubicación del pasajero; «Ayudar a mejorar» es opcional y se borra a los 90 días.", { x: 0.6, y: 4.0, w: 8.8, h: 0.6, fontSize: 15, color: MUT });
   }
 
   // ───────── BLOQUE 2 · EJECUCIÓN ─────────
@@ -238,8 +238,8 @@ async function construir(clave) {
     lista(s, ["Abrir la dirección HTTPS", "Botón Compartir", "«Agregar a pantalla de inicio»"], { x: 5.35, y: 2.7, w: 3.8, h: 1.8, fontSize: 15 });
   }
   { // 19
-    const s = contenido(3, "GPS, privacidad y seguridad", "El GPS del celular exige HTTPS. El pasajero no tiene cuenta y su ubicación no se guarda. Si activa el historial se borra a los 90 días. Falta: inicio de sesión para el administrador, pantalla del chofer y el ingreso con Google.");
-    const it = [[fa.FaMapMarkerAlt, "GPS", "Solo funciona por HTTPS; si no, se toca el mapa", NAVY], [fa.FaUserSecret, "Pasajero anónimo", "Sin cuenta; la ubicación no se guarda", GREEN], [fa.FaHistory, "Historial opcional", "Solo si se activa; se borra a los 90 días", ORANGE], [fa.FaExclamationTriangle, "Pendiente", "Login de administrador, pantalla del chofer y Google", RED]];
+    const s = contenido(3, "GPS, privacidad y seguridad", "El GPS del celular exige HTTPS. El pasajero no tiene cuenta y su ubicación no se guarda. Si activa «Ayudar a mejorar», se borra a los 90 días. El servidor valida el acceso del chofer y del administrador, limita las peticiones por IP y se protege con Cloudflare. Limitaciones: una sola cuenta de administrador y sin ingreso con Google.");
+    const it = [[fa.FaMapMarkerAlt, "GPS", "Solo funciona por HTTPS; si no, se toca el mapa", NAVY], [fa.FaUserSecret, "Pasajero anónimo", "Sin cuenta; la ubicación no se guarda", GREEN], [fa.FaHistory, "Ayudar a mejorar", "Opcional y anónimo; se borra a los 90 días", ORANGE], [fa.FaShieldAlt, "Acceso protegido", "Login, límites por IP y Cloudflare contra DDoS", RED]];
     for (let i = 0; i < 4; i++) {
       const x = 0.6 + (i % 2) * 4.5, y = 1.4 + Math.floor(i / 2) * 1.6;
       await circulo(s, it[i][0], x, y, 0.8, it[i][3]);
@@ -248,22 +248,22 @@ async function construir(clave) {
     }
   }
   { // 20
-    const s = contenido(3, "Azure y capacidad", "Para Azure se recomienda una máquina virtual de 4 vCPU y 16 GB; una de 4 GB no alcanza. Encendida 150 horas al mes cuesta entre 25 y 30 dólares aproximadamente; siempre encendida, unos 140. La capacidad para diez mil usuarios es un diseño, no una medición.");
+    const s = contenido(3, "Azure y capacidad", "Para Azure se recomienda una máquina virtual de 4 vCPU y 16 GB; una de 4 GB no alcanza. Encendida 150 horas al mes cuesta entre 25 y 30 dólares aproximadamente; siempre encendida, unos 140. En una prueba local, 1 000 usuarios simulados no produjeron ningún error. En AWS todavía no se midió.");
     stat(s, "16 GB", "de RAM en la VM (4 GB no alcanza)", 0.6, 1.35, 2.7, NAVY);
-    stat(s, "~250", "consultas por segundo medidas, en local", 3.5, 1.35, 2.7, GREEN);
-    stat(s, "10 000", "usuarios: diseño, no medido", 6.4, 1.35, 3.0, RED);
+    stat(s, "1 000", "usuarios simulados sin errores (local)", 3.5, 1.35, 2.7, GREEN);
+    stat(s, "AWS", "sin medir: repetir desde otra máquina", 6.4, 1.35, 3.0, RED);
     panel(s, 0.6, 3.6, 8.8, 1.2);
-    T(s, "Para ahorrar crédito: apagar la VM a las 22:00 y encenderla a las 16:45. Una VM desasignada no cobra cómputo. Precios estimados: verificar en el portal.", { x: 0.85, y: 3.6, w: 8.3, h: 1.2, fontSize: 15, color: NAVY, valign: "middle" });
+    T(s, "Medido en una laptop (p95 de 10 ms con 1 000 usuarios; el límite está entre 1 500 y 2 500). Para ahorrar crédito en la nube: apagar la máquina cuando no se use. Precios estimados: verificar en el portal.", { x: 0.85, y: 3.6, w: 8.3, h: 1.2, fontSize: 15, color: NAVY, valign: "middle" });
   }
   { // 21
     const s = pres.addSlide({ masterName: "CIERRE" });
-    s.addNotes("Cumplimos lo pedido: aplicativo web y móvil, código en GitHub, ejecución en Linux y tres manuales. Lo pendiente: inicio de sesión del administrador, pantalla del chofer, ingreso con Google y medir la capacidad. Gracias.");
+    s.addNotes("Cumplimos lo pedido: aplicativo web y móvil, código en GitHub, ejecución en Linux y tres manuales. Lo pendiente: ingreso con Google, varias cuentas de administrador y medir la capacidad en AWS. Gracias.");
     T(s, "Conclusiones", { x: 0.6, y: 0.35, w: 8.8, h: 0.6, fontFace: HEAD, fontSize: 32, bold: true, color: WHITE });
-    ["Aplicativo web funcional", "Aplicativo móvil (PWA)", "Código en GitHub", "Funciona en Linux", "Manual de instalación", "Manual de configuración", "Manual de uso"].forEach((t, i) => {
+    ["Aplicativo web con 3 modos de acceso", "Aplicativo móvil (PWA)", "Código en GitHub", "Funciona en Linux", "Manual de instalación", "Manual de configuración", "Manual de uso"].forEach((t, i) => {
       const x = 0.6 + (i % 2) * 4.5, y = 1.15 + Math.floor(i / 2) * 0.5;
       T(s, [{ text: "✓  ", options: { color: ORANGE, bold: true } }, { text: t }], { x, y, w: 4.2, h: 0.4, fontSize: 16, color: WHITE });
     });
-    T(s, [{ text: "Pendiente: ", options: { bold: true, color: ORANGE } }, { text: "inicio de sesión del administrador, pantalla del chofer, ingreso con Google y medir la capacidad." }], { x: 5.1, y: 2.65, w: 4.3, h: 1.0, fontSize: 14, color: "C9CCE6", valign: "top" });
+    T(s, [{ text: "Pendiente: ", options: { bold: true, color: ORANGE } }, { text: "ingreso con Google, varias cuentas de administrador y medir la capacidad en AWS." }], { x: 5.1, y: 2.65, w: 4.3, h: 1.0, fontSize: 14, color: "C9CCE6", valign: "top" });
     T(s, [
       { text: "Referencias", options: { bold: true, color: ORANGE, breakLine: true } },
       { text: "Docker. (s. f.). Docker Compose overview. https://docs.docker.com/compose/", options: { breakLine: true } },
