@@ -21,7 +21,7 @@ MODULOS = [
     ('ms-eureka-server', 'Servidor de registro (Eureka)',
      'Libreta de direcciones del sistema: cada servicio se anota al arrancar y los demás lo encuentran por su nombre, sin saber su dirección.'),
     ('ms-gateway-server', 'Puerta de enlace (Gateway)',
-     'Único punto de entrada para el navegador. Reparte cada petición al servicio correcto por su nombre (\\texttt{lb://}), balancea la carga entre instancias y habilita CORS para el frontend.'),
+     'Único punto de entrada para el navegador. Reparte cada petición al servicio correcto por su nombre (\\texttt{lb://}), balancea la carga entre instancias y habilita CORS para el frontend. Además es la puerta de seguridad: valida el token de cada petición, aplica los límites por IP, bloquea los intentos de clave repetidos y administra los códigos de los choferes.'),
     ('ms-rutas-service', 'Servicio de rutas (PostgreSQL + PostGIS)',
      'Guarda las rutas, sus paraderos con coordenadas y los trazados de ida y vuelta como líneas geográficas. Responde cuáles son las rutas y paraderos más cercanos a un punto, usando consultas espaciales de PostGIS.'),
     ('ms-flota-service', 'Servicio de flota (MySQL)',
@@ -31,7 +31,7 @@ MODULOS = [
     ('ms-pasajeros-service', 'Servicio de pasajeros (MongoDB)',
      'Guarda un perfil anónimo con favoritos y, solo si el pasajero lo activa, un historial de viajes que se borra solo a los 90 días.'),
     ('ms-frontend', 'Aplicación web (Angular 22)',
-     'Mapa del pasajero con las rutas cercanas y las micros en vivo, y las pantallas de administración de rutas, empresas y micros con su personalizador. Incluye tres interceptores HTTP (carga, errores y cabeceras).'),
+     'Mapa del pasajero con las rutas cercanas y las micros en vivo; pantalla de ingreso con tres modos (pasajero, chofer, administrador); pantalla del chofer que comparte el GPS; y las pantallas del administrador (rutas, empresas, micros y códigos de chofer). Es una aplicación web progresiva (PWA) instalable. Incluye cuatro interceptores HTTP (acceso, carga, errores y cabeceras) y una guarda de rutas por rol.'),
 ]
 
 # descripcion de cada archivo: "modulo:Archivo" tiene prioridad sobre "Archivo"
@@ -98,6 +98,27 @@ DESC = {
     'SeguimientoController.java': 'Interfaz REST: recibir posiciones, micros en vivo, micros cercanas y tiempo de llegada (ETA).',
     'ms-seguimiento-service:Dtos.java': 'Objetos de entrada y salida del seguimiento: posición, micro en vivo, llegada y ETA.',
     'ms-pasajeros-service:Dtos.java': 'Objetos de entrada y salida de pasajeros.',
+    'ms-gateway-server:application.yml': 'Arranque del Gateway y variables de seguridad (usuario y clave del administrador, secreto del token, límites por IP, Cloudflare); los secretos vienen de variables de entorno.',
+    'Jwt.java': 'Token firmado HS256 sin dependencias externas: crea y valida (firma, vencimiento) la sesión de 8 horas; compara firmas en tiempo constante.',
+    'CodigosChofer.java': 'Códigos de acceso de los choferes (8 caracteres sin letras ambiguas) que emite y revoca el administrador; se guardan en un archivo del volumen del Gateway.',
+    'Autenticacion.java': 'Verifica usuario y clave del administrador o el código del chofer, emite el token y bloquea la IP 5 minutos tras 5 fallos; un código revocado invalida la sesión del chofer.',
+    'LimiteTasa.java': 'Limitador por IP con ventana de un minuto; descarta lo viejo para no crecer sin fin.',
+    'AutorizacionFilter.java': 'Primer filtro del Gateway: aplica los límites y exige el rol correcto según el método y la ruta (lectura pública; cambios solo el administrador; posición chofer o administrador). Lo no listado exige administrador.',
+    'ClienteIp.java': 'Obtiene la IP real del visitante; solo confía en la cabecera de Cloudflare si se activó \\texttt{CONFIAR\\_CLOUDFLARE}.',
+    'PropiedadesSeguridad.java': 'Valores de seguridad leídos de la configuración (límites, duración de la sesión, origen permitido).',
+    'SeguridadConfig.java': 'Crea los componentes de seguridad; si faltan la clave o el secreto, genera unos temporales y lo advierte en el registro.',
+    'AuthController.java': 'Interfaz de acceso: inicio de sesión, quién soy, y alta, listado y revocación de códigos de chofer.',
+    'SeguridadTest.java': 'Pruebas del token, del bloqueo por intentos, de los códigos de chofer, del limitador y de la tabla de permisos.',
+    'auth.service.ts': 'Sesión del administrador o chofer: inicia y cierra sesión, guarda el token y detecta si venció.',
+    'pasajero.service.ts': 'Alias anónimo del pasajero: se crea al elegir una línea, guarda consultas solo si se activa «Ayudar a mejorar» y puede borrarse todo.',
+    'auth.interceptor.ts': 'Interceptor: agrega el token a cada llamada al Gateway y cierra la sesión si responde 401.',
+    'rol.guard.ts': 'Guarda de rutas: solo deja abrir una pantalla a quien tiene el rol necesario.',
+    'login-page.ts': 'Lógica de la pantalla Ingresar (tres modos) y manejo de errores de inicio de sesión.',
+    'login-page.html': 'Plantilla de Ingresar: pestañas Pasajero, Chofer y Administrador.',
+    'chofer-page.ts': 'Pantalla del chofer: elige micro y sentido y envía su GPS cada 4 s; mantiene la pantalla encendida.',
+    'chofer-page.html': 'Plantilla de la pantalla del chofer.',
+    'choferes-page.ts': 'Pantalla del administrador para emitir y revocar códigos de chofer.',
+    'choferes-page.html': 'Plantilla de la pantalla de choferes.',
     'Recorrido.java': 'Recorrido de una ruta como polilínea con distancias acumuladas; proyecta un punto sobre ella y mide metros a lo largo del trazado.',
     'EtaService.java': 'Calcula cuánto falta para que cada micro llegue a un paradero y arma el mensaje de aviso.',
     'PosicionService.java': 'Guarda y consulta las posiciones en Redis (índice geográfico, vencimiento a 90 s).',
@@ -110,8 +131,8 @@ DESC = {
     'ViajeRepository.java': 'Acceso a viajes.',
     'PasajeroService.java': 'Lógica de privacidad: el historial no se guarda hasta que se activa y se borra al desactivarlo o eliminar la cuenta.',
     'nginx.conf': 'Servidor web del frontend: rutas de Angular, compresión y caché del mapa de calles.',
-    'app.config.ts': 'Configuración de la aplicación: rutas, cliente HTTP y los tres interceptores.',
-    'app.routes.ts': 'Rutas de la aplicación: mapa, rutas, empresas y micros.',
+    'app.config.ts': 'Configuración de la aplicación: rutas, cliente HTTP y los cuatro interceptores.',
+    'app.routes.ts': 'Rutas de la aplicación; las pantallas del administrador y del chofer están protegidas por rol.',
     'app.ts': 'Componente raíz: barra superior (oculta en el mapa) y botón de tema.',
     'app.html': 'Plantilla de la barra superior y de las notificaciones.',
     'contexto.ts': 'Marca las peticiones «silenciosas» (consultas de fondo del mapa) para que no muestren carga ni errores.',
@@ -136,7 +157,7 @@ DESC = {
     'notificacion.service.ts': 'Avisos emergentes de éxito y de error.',
     'ruta.service.ts': 'Cliente HTTP de rutas.',
     'tema.service.ts': 'Tres temas de color (Clásico, Oscuro, Claro) recordados en el navegador.',
-    'vehiculo.ts': 'Dibujo de la micro: cuadrito de color con borde y bus de lado; paleta y validación de colores.',
+    'vehiculo.ts': 'Dibujo de la micro: círculo de color con borde blanco y bus de frente (oscuro si la micro es clara); paleta y validación de colores.',
     'environment.ts': 'Dirección del Gateway para producción.',
     'environment.development.ts': 'Dirección del Gateway para desarrollo.',
     'index.html': 'Página base de Angular.',
@@ -229,7 +250,7 @@ w(r'''\documentclass[12pt,a4paper]{article}
 \usepackage{trafiqueishon}
 \encabezadocorto{Trafiqueishon: documentación del código fuente}
 \title{Trafiqueishon – Rutas de Juliaca: documentación del código fuente\\[0.4em]\large Arquitectura de microservicios, algoritmos y código}
-\author{Universidad Nacional de Juliaca\\Docente: Noe Wilber Tipo Mamani\\Proyecto Trafiqueishon}
+\author{@@AUTORES@@}
 \date{Diciembre de 2026 \,·\, Versión 1.0}
 
 \begin{document}
@@ -345,8 +366,11 @@ Cada micro guarda en MySQL su tipo (bus, custer, combi), su pintura (completa, c
 \subsection{Mapa del pasajero}
 El mapa no usa servidores de mosaicos de terceros: dibuja las calles desde un archivo propio (\texttt{juliaca-calles.geojson}, datos de OpenStreetMap con licencia ODbL y atribución visible). Consulta cada 3 segundos las micros en vivo solo mientras la pestaña está visible, mueve cada micro con una animación suave entre dos posiciones y reutiliza los marcadores en lugar de recrearlos, lo que evita el parpadeo y reduce el consumo en celulares.
 
+\subsection{Acceso y seguridad}
+Toda la validación vive en el Gateway (paquete \texttt{seguridad}). \texttt{AutorizacionFilter} se ejecuta antes que cualquier otra cosa y decide, según el método y la ruta, si la petición es pública, de chofer o de administrador (lectura pública; los cambios exigen administrador; la posición de una micro exige chofer o administrador; todo lo que no figura en la tabla exige administrador, incluidas las rutas de descubrimiento \texttt{/ms-xxx/**}, para que no sean una puerta trasera). El token (\texttt{Jwt}) lleva el usuario, el rol y la hora de vencimiento y está firmado con HMAC-SHA256: si alguien cambia el rol, la firma deja de coincidir. \texttt{Autenticacion} compara usuario y clave en tiempo constante y bloquea la IP 5 minutos tras 5 fallos; el código de un chofer se puede revocar y su sesión deja de valer al instante. \texttt{LimiteTasa} limita las peticiones por IP y, aparte, las altas de alias, para que un robot no pueda llenar la base de pasajeros. Contra ataques de volumen se coloca Cloudflare delante; con \texttt{CONFIAR\_CLOUDFLARE=true} el Gateway toma la IP real de la cabecera de Cloudflare. Límites conocidos: una sola cuenta de administrador, y los códigos, el contador de intentos y el limitador están en la memoria o en un archivo del Gateway, por lo que hoy debe haber un solo Gateway.
+
 \subsection{Privacidad del pasajero}
-\texttt{PasajeroService} no guarda ningún viaje hasta que el pasajero activa el historial; al desactivarlo o eliminar la cuenta se borra todo, y los viajes caducan solos a los 90 días mediante un índice TTL de MongoDB.
+\texttt{PasajeroService} no guarda ningún viaje hasta que el pasajero activa el historial; al desactivarlo o eliminar la cuenta se borra todo, y los viajes caducan solos a los 90 días mediante un índice TTL de MongoDB. En el navegador, \texttt{PasajeroService} crea el alias anónimo recién cuando el pasajero elige una línea (no al abrir la página), de modo que un robot que solo carga la página no genera registros.
 ''')
 
 # ------------------------------------------------------------------ codigo por modulo
@@ -386,7 +410,7 @@ for p in infra:
 
 # ------------------------------------------------------------------ pruebas
 w('\\section{Pruebas automáticas}\n')
-w(f'Hay {n_tests} pruebas en {len(pruebas)} archivos ({lin_test} líneas), que se ejecutan con \\texttt{{mvn test}} dentro de cada servicio. Verifican las reglas de la flota (placa y RUC únicos, asignaciones de una misma empresa, apariencia de las micros), la geometría y simplificación de trazados, la proyección sobre el recorrido, el cálculo del tiempo de llegada y la privacidad del pasajero. Las consultas espaciales de PostGIS y la interfaz Angular se verificaron manualmente.\n\n')
+w(f'Hay {n_tests} pruebas en {len(pruebas)} archivos ({lin_test} líneas), que se ejecutan con \\texttt{{mvn test}} dentro de cada servicio. Verifican el acceso (token, bloqueo por intentos, códigos de chofer, límites y permisos), las reglas de la flota (placa y RUC únicos, asignaciones de una misma empresa, apariencia de las micros), la geometría y simplificación de trazados, la proyección sobre el recorrido, el cálculo del tiempo de llegada y la privacidad del pasajero. Las consultas espaciales de PostGIS y la interfaz Angular se verificaron manualmente.\n\n')
 for p in pruebas:
     rel = str(p.relative_to(APP)).replace('\\', '/')
     cant = p.read_text(encoding='utf-8').count('@Test')

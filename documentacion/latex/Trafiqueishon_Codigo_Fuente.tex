@@ -2,7 +2,7 @@
 \usepackage{trafiqueishon}
 \encabezadocorto{Trafiqueishon: documentación del código fuente}
 \title{Trafiqueishon – Rutas de Juliaca: documentación del código fuente\\[0.4em]\large Arquitectura de microservicios, algoritmos y código}
-\author{Universidad Nacional de Juliaca\\Docente: Noe Wilber Tipo Mamani\\Proyecto Trafiqueishon}
+\author{@@AUTORES@@}
 \date{Diciembre de 2026 \,·\, Versión 1.0}
 
 \begin{document}
@@ -10,7 +10,7 @@
 \tableofcontents
 \clearpage
 \section*{Resumen}
-Este documento describe cómo está construido Trafiqueishon – Rutas de Juliaca por dentro. Explica, en lenguaje accesible, qué hace cada parte del programa (4.840 líneas de código en 127 archivos repartidos en ocho módulos), cómo se comunican los microservicios, cómo se calcula el tiempo de llegada de una micro, cómo se protege el sistema cuando un servicio falla y cómo se dibuja el mapa. Incluye el código de todos los archivos, la configuración, la infraestructura de contenedores y los resultados de las 33 pruebas automáticas que verifican su funcionamiento.
+Este documento describe cómo está construido Trafiqueishon – Rutas de Juliaca por dentro. Explica, en lenguaje accesible, qué hace cada parte del programa (5.851 líneas de código en 146 archivos repartidos en ocho módulos), cómo se comunican los microservicios, cómo se calcula el tiempo de llegada de una micro, cómo se protege el sistema cuando un servicio falla y cómo se dibuja el mapa. Incluye el código de todos los archivos, la configuración, la infraestructura de contenedores y los resultados de las 41 pruebas automáticas que verifican su funcionamiento.
 
 \noindent\textit{Palabras clave:} código fuente, arquitectura de software, microservicios, Java, Spring Cloud, Angular
 \section{Introducción}
@@ -85,15 +85,15 @@ Módulo & Archivos & Líneas\\
 \endhead
 \texttt{ms-config-server} & 3 & 48\\
 \texttt{ms-eureka-server} & 3 & 35\\
-\texttt{ms-gateway-server} & 3 & 33\\
+\texttt{ms-gateway-server} & 12 & 598\\
 \texttt{ms-rutas-service} & 27 & 897\\
 \texttt{ms-flota-service} & 28 & 915\\
 \texttt{ms-seguimiento-service} & 13 & 525\\
 \texttt{ms-pasajeros-service} & 11 & 358\\
-\texttt{ms-frontend} & 33 & 1800\\
+\texttt{ms-frontend} & 43 & 2246\\
 Configuración (repositorio \texttt{-config}) & 6 & 229\\
-\textbf{Total} & \textbf{127} & \textbf{4840}\\
-Pruebas automáticas (33 pruebas) & 5 & 460\\
+\textbf{Total} & \textbf{146} & \textbf{5851}\\
+Pruebas automáticas (41 pruebas) & 6 & 565\\
 \bottomrule
 \end{longtable}
 \section{Algoritmos principales}
@@ -116,8 +116,11 @@ Cada micro guarda en MySQL su tipo (bus, custer, combi), su pintura (completa, c
 \subsection{Mapa del pasajero}
 El mapa no usa servidores de mosaicos de terceros: dibuja las calles desde un archivo propio (\texttt{juliaca-calles.geojson}, datos de OpenStreetMap con licencia ODbL y atribución visible). Consulta cada 3 segundos las micros en vivo solo mientras la pestaña está visible, mueve cada micro con una animación suave entre dos posiciones y reutiliza los marcadores en lugar de recrearlos, lo que evita el parpadeo y reduce el consumo en celulares.
 
+\subsection{Acceso y seguridad}
+Toda la validación vive en el Gateway (paquete \texttt{seguridad}). \texttt{AutorizacionFilter} se ejecuta antes que cualquier otra cosa y decide, según el método y la ruta, si la petición es pública, de chofer o de administrador (lectura pública; los cambios exigen administrador; la posición de una micro exige chofer o administrador; todo lo que no figura en la tabla exige administrador, incluidas las rutas de descubrimiento \texttt{/ms-xxx/**}, para que no sean una puerta trasera). El token (\texttt{Jwt}) lleva el usuario, el rol y la hora de vencimiento y está firmado con HMAC-SHA256: si alguien cambia el rol, la firma deja de coincidir. \texttt{Autenticacion} compara usuario y clave en tiempo constante y bloquea la IP 5 minutos tras 5 fallos; el código de un chofer se puede revocar y su sesión deja de valer al instante. \texttt{LimiteTasa} limita las peticiones por IP y, aparte, las altas de alias, para que un robot no pueda llenar la base de pasajeros. Contra ataques de volumen se coloca Cloudflare delante; con \texttt{CONFIAR\_CLOUDFLARE=true} el Gateway toma la IP real de la cabecera de Cloudflare. Límites conocidos: una sola cuenta de administrador, y los códigos, el contador de intentos y el limitador están en la memoria o en un archivo del Gateway, por lo que hoy debe haber un solo Gateway.
+
 \subsection{Privacidad del pasajero}
-\texttt{PasajeroService} no guarda ningún viaje hasta que el pasajero activa el historial; al desactivarlo o eliminar la cuenta se borra todo, y los viajes caducan solos a los 90 días mediante un índice TTL de MongoDB.
+\texttt{PasajeroService} no guarda ningún viaje hasta que el pasajero activa el historial; al desactivarlo o eliminar la cuenta se borra todo, y los viajes caducan solos a los 90 días mediante un índice TTL de MongoDB. En el navegador, \texttt{PasajeroService} crea el alias anónimo recién cuando el pasajero elige una línea (no al abrir la página), de modo que un robot que solo carga la página no genera registros.
 \section{Código fuente por módulo}
 En cada módulo se indica, para cada archivo, qué hace y se muestra su contenido completo. Los archivos \texttt{pom.xml} (dependencias de Maven) y las hojas de estilo CSS no se incluyen en este documento; sí están en el repositorio.
 
@@ -273,7 +276,7 @@ spring:
 
 
 \subsection{Puerta de enlace (Gateway)}
-Único punto de entrada para el navegador. Reparte cada petición al servicio correcto por su nombre (\texttt{lb://}), balancea la carga entre instancias y habilita CORS para el frontend.
+Único punto de entrada para el navegador. Reparte cada petición al servicio correcto por su nombre (\texttt{lb://}), balancea la carga entre instancias y habilita CORS para el frontend. Además es la puerta de seguridad: valida el token de cada petición, aplica los límites por IP, bloquea los intentos de clave repetidos y administra los códigos de los choferes.
 
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{7.5cm}@{}}
 \caption{Archivos de \texttt{ms-gateway-server}}\label{tab:mod-ms-gateway-server}\\
@@ -283,7 +286,16 @@ Archivo & Líneas & Qué hace\\
 \endhead
 \texttt{Dockerfile} & 15 & Construcción de la imagen en dos etapas (compilación y ejecución) con usuario sin privilegios.\\
 \texttt{MsGatewayServerApplication.java} & 11 & Arranque del Gateway; descubre servicios en Eureka.\\
-\texttt{application.yml} & 7 & Configuración mínima de arranque: nombre del servicio y dirección del Config Server (el resto se descarga de él).\\
+\texttt{Autenticacion.java} & 86 & Verifica usuario y clave del administrador o el código del chofer, emite el token y bloquea la IP 5 minutos tras 5 fallos; un código revocado invalida la sesión del chofer.\\
+\texttt{AuthController.java} & 66 & Interfaz de acceso: inicio de sesión, quién soy, y alta, listado y revocación de códigos de chofer.\\
+\texttt{AutorizacionFilter.java} & 119 & Primer filtro del Gateway: aplica los límites y exige el rol correcto según el método y la ruta (lectura pública; cambios solo el administrador; posición chofer o administrador). Lo no listado exige administrador.\\
+\texttt{ClienteIp.java} & 17 & Obtiene la IP real del visitante; solo confía en la cabecera de Cloudflare si se activó \texttt{CONFIAR\_CLOUDFLARE}.\\
+\texttt{CodigosChofer.java} & 77 & Códigos de acceso de los choferes (8 caracteres sin letras ambiguas) que emite y revoca el administrador; se guardan en un archivo del volumen del Gateway.\\
+\texttt{Jwt.java} & 67 & Token firmado HS256 sin dependencias externas: crea y valida (firma, vencimiento) la sesión de 8 horas; compara firmas en tiempo constante.\\
+\texttt{LimiteTasa.java} & 27 & Limitador por IP con ventana de un minuto; descarta lo viejo para no crecer sin fin.\\
+\texttt{PropiedadesSeguridad.java} & 39 & Valores de seguridad leídos de la configuración (límites, duración de la sesión, origen permitido).\\
+\texttt{SeguridadConfig.java} & 54 & Crea los componentes de seguridad; si faltan la clave o el secreto, genera unos temporales y lo advierte en el registro.\\
+\texttt{application.yml} & 20 & Arranque del Gateway y variables de seguridad (usuario y clave del administrador, secreto del token, límites por IP, Cloudflare); los secretos vienen de variables de entorno.\\
 \bottomrule
 \end{longtable}
 
@@ -302,7 +314,7 @@ RUN mvn -q -B package -DskipTests
 # Run
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN useradd -r -u 1001 app
+RUN useradd -r -u 1001 app && mkdir /data && chown app /data
 COPY --from=build /app/target/*.jar app.jar
 USER app
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=75","-jar","app.jar"]
@@ -325,8 +337,614 @@ public class MsGatewayServerApplication {
 }
 \end{lstlisting}
 
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/Autenticacion.java}
+Verifica usuario y clave del administrador o el código del chofer, emite el token y bloquea la IP 5 minutos tras 5 fallos; un código revocado invalida la sesión del chofer.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Verifica credenciales (administrador: usuario y clave; chofer: codigo), emite el token y bloquea la IP tras varios fallos. */
+public class Autenticacion {
+
+    public enum Resultado { OK, INVALIDO, BLOQUEADO }
+
+    public record Sesion(Resultado resultado, String token, String rol, String nombre, long segundosBloqueo) { }
+
+    private record Fallos(int cuenta, long hasta) { }
+
+    private static final int MAX_FALLOS = 5;
+    private static final Duration BLOQUEO = Duration.ofMinutes(5);
+
+    private final String adminUsuario;
+    private final byte[] adminClaveHash;
+    private final Jwt jwt;
+    private final CodigosChofer codigos;
+    private final long ttlSegundos;
+    private final Map<String, Fallos> fallos = new ConcurrentHashMap<>();
+
+    public Autenticacion(String adminUsuario, String adminClave, Jwt jwt, CodigosChofer codigos, long ttlSegundos) {
+        this.adminUsuario = adminUsuario;
+        this.adminClaveHash = sha256(adminClave);
+        this.jwt = jwt;
+        this.codigos = codigos;
+        this.ttlSegundos = ttlSegundos;
+    }
+
+    public Sesion loginAdmin(String ip, String usuario, String clave) {
+        Sesion bloqueo = bloqueada(ip);
+        if (bloqueo != null) return bloqueo;
+        // se comparan SIEMPRE ambos datos y en tiempo constante, para no revelar cual fallo
+        boolean okUsuario = MessageDigest.isEqual(sha256(usuario), sha256(adminUsuario));
+        boolean okClave = MessageDigest.isEqual(sha256(clave), adminClaveHash);
+        if (!(okUsuario & okClave)) return fallar(ip);
+        fallos.remove(ip);
+        return new Sesion(Resultado.OK, jwt.crear(adminUsuario, "ADMIN", ttlSegundos), "ADMIN", adminUsuario, 0);
+    }
+
+    public Sesion loginChofer(String ip, String codigo) {
+        Sesion bloqueo = bloqueada(ip);
+        if (bloqueo != null) return bloqueo;
+        CodigosChofer.Codigo c = codigos.buscar(codigo);
+        if (c == null) return fallar(ip);
+        fallos.remove(ip);
+        return new Sesion(Resultado.OK, jwt.crear(c.codigo(), "CHOFER", ttlSegundos), "CHOFER", c.nombre(), 0);
+    }
+
+    public Optional<Jwt.Claims> validar(String token) {
+        Optional<Jwt.Claims> c = jwt.validar(token);
+        // un chofer cuyo codigo fue revocado pierde el acceso aunque su token no haya vencido
+        if (c.isPresent() && "CHOFER".equals(c.get().rol()) && codigos.buscar(c.get().sub()) == null) return Optional.empty();
+        return c;
+    }
+
+    private Sesion bloqueada(String ip) {
+        Fallos f = fallos.get(ip);
+        long ahora = System.currentTimeMillis();
+        if (f != null && f.cuenta() >= MAX_FALLOS && f.hasta() > ahora) return new Sesion(Resultado.BLOQUEADO, null, null, null, (f.hasta() - ahora) / 1000 + 1);
+        if (f != null && f.hasta() <= ahora) fallos.remove(ip);
+        return null;
+    }
+
+    private Sesion fallar(String ip) {
+        long hasta = System.currentTimeMillis() + BLOQUEO.toMillis();
+        Fallos f = fallos.merge(ip, new Fallos(1, hasta), (a, b) -> new Fallos(a.cuenta() + 1, hasta));
+        if (f.cuenta() >= MAX_FALLOS) return new Sesion(Resultado.BLOQUEADO, null, null, null, BLOQUEO.toSeconds());
+        return new Sesion(Resultado.INVALIDO, null, null, null, 0);
+    }
+
+    private static byte[] sha256(String s) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest((s == null ? "" : s).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/AuthController.java}
+Interfaz de acceso: inicio de sesión, quién soy, y alta, listado y revocación de códigos de chofer.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ServerWebExchange;
+
+import java.util.List;
+import java.util.Map;
+
+/** Inicio de sesion y administracion de los codigos de chofer. La autorizacion de /auth/codigos la hace AutorizacionFilter (solo ADMIN). */
+@RestController
+@RequestMapping("/auth")
+public class AuthController {
+
+    public record LoginRequest(String usuario, String clave, String codigo) { }
+    public record CodigoRequest(String nombre) { }
+
+    private final Autenticacion auth;
+    private final CodigosChofer codigos;
+    private final PropiedadesSeguridad props;
+
+    public AuthController(Autenticacion auth, CodigosChofer codigos, PropiedadesSeguridad props) {
+        this.auth = auth;
+        this.codigos = codigos;
+        this.props = props;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest req, ServerWebExchange ex) {
+        String ip = ClienteIp.de(ex.getRequest(), props.isConfiarCloudflare());
+        Autenticacion.Sesion s = (req.codigo() != null && !req.codigo().isBlank())
+                ? auth.loginChofer(ip, req.codigo())
+                : auth.loginAdmin(ip, req.usuario(), req.clave());
+        return switch (s.resultado()) {
+            case OK -> ResponseEntity.ok(Map.of("token", s.token(), "rol", s.rol(), "nombre", s.nombre()));
+            case BLOQUEADO -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", String.valueOf(s.segundosBloqueo()))
+                    .body(Map.of("error", "Demasiados intentos. Espere " + (s.segundosBloqueo() / 60 + 1) + " minuto(s)."));
+            case INVALIDO -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Usuario, clave o codigo incorrectos."));
+        };
+    }
+
+    @GetMapping("/yo")
+    public ResponseEntity<Map<String, Object>> yo(@RequestHeader(value = "Authorization", required = false) String cab) {
+        var c = (cab != null && cab.startsWith("Bearer ")) ? auth.validar(cab.substring(7).trim()) : java.util.Optional.<Jwt.Claims>empty();
+        return c.<ResponseEntity<Map<String, Object>>>map(x -> ResponseEntity.ok(Map.of("rol", x.rol(), "sub", x.sub())))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+    }
+
+    @PostMapping("/codigos")
+    public ResponseEntity<?> emitir(@RequestBody CodigoRequest req) {
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(codigos.emitir(req.nombre()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/codigos")
+    public List<CodigosChofer.Codigo> listar() { return codigos.listar(); }
+
+    @DeleteMapping("/codigos/{codigo}")
+    public ResponseEntity<Void> revocar(@PathVariable String codigo) {
+        return codigos.revocar(codigo) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/AutorizacionFilter.java}
+Primer filtro del Gateway: aplica los límites y exige el rol correcto según el método y la ruta (lectura pública; cambios solo el administrador; posición chofer o administrador). Lo no listado exige administrador.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import org.springframework.core.Ordered;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Mono;
+
+import java.util.Optional;
+
+/** Primer filtro (WebFilter, para cubrir tambien /auth/** y no solo las rutas proxy): limita la tasa por IP y exige el rol correcto segun la ruta y el metodo. */
+public class AutorizacionFilter implements WebFilter, Ordered {
+
+    private final Autenticacion auth;
+    private final LimiteTasa limite;
+    private final PropiedadesSeguridad props;
+
+    public AutorizacionFilter(Autenticacion auth, LimiteTasa limite, PropiedadesSeguridad props) {
+        this.auth = auth;
+        this.limite = limite;
+        this.props = props;
+    }
+
+    @Override
+    public int getOrder() { return Ordered.HIGHEST_PRECEDENCE + 10; }
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange ex, WebFilterChain chain) {
+        HttpMethod metodo = ex.getRequest().getMethod();
+        String path = ex.getRequest().getURI().getPath();
+        if (HttpMethod.OPTIONS.equals(metodo)) {                                               // CORS previo
+            if (!path.startsWith("/auth")) return chain.filter(ex);                           // las rutas proxy las atiende globalcors
+            return preflight(ex);                                                              // /auth/** es del propio gateway: globalcors no lo cubre
+        }
+        if (path.startsWith("/auth")) permitirOrigen(ex);                                       // /auth/** no pasa por globalcors
+        String ip = ClienteIp.de(ex.getRequest(), props.isConfiarCloudflare());
+
+        if (!limite.permitir("g:" + ip, props.getLimiteGeneral())) return rechazar(ex, HttpStatus.TOO_MANY_REQUESTS);
+        if (HttpMethod.POST.equals(metodo) && path.startsWith("/pasajero") && !limite.permitir("p:" + ip, props.getLimitePasajero()))
+            return rechazar(ex, HttpStatus.TOO_MANY_REQUESTS);                                  // evita crear alias en masa
+
+        switch (Requisito.de(metodo == null ? "GET" : metodo.name(), path)) {
+            case PUBLICO: return chain.filter(ex);
+            case AUTENTICADO_ADMIN: return exigir(ex, chain, "ADMIN");
+            case CHOFER_O_ADMIN: return exigir(ex, chain, "CHOFER", "ADMIN");
+            default: return exigir(ex, chain, "ADMIN");
+        }
+    }
+
+    private void permitirOrigen(ServerWebExchange ex) {
+        String origen = ex.getRequest().getHeaders().getOrigin();
+        if (origen != null && props.origenesPermitidos().contains(origen)) {
+            var h = ex.getResponse().getHeaders();
+            h.set("Access-Control-Allow-Origin", origen);
+            h.set("Access-Control-Allow-Credentials", "true");
+            h.set("Vary", "Origin");
+        }
+    }
+
+    private Mono<Void> preflight(ServerWebExchange ex) {
+        String origen = ex.getRequest().getHeaders().getOrigin();
+        if (origen != null && props.origenesPermitidos().contains(origen)) {
+            var h = ex.getResponse().getHeaders();
+            h.add("Access-Control-Allow-Origin", origen);
+            h.add("Access-Control-Allow-Credentials", "true");
+            h.add("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+            h.add("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, X-Client");
+            h.add("Access-Control-Max-Age", "3600");
+            h.add("Vary", "Origin");
+            ex.getResponse().setStatusCode(HttpStatus.OK);
+        } else {
+            ex.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+        }
+        return ex.getResponse().setComplete();
+    }
+
+    private Mono<Void> exigir(ServerWebExchange ex, WebFilterChain chain, String... roles) {
+        String cab = ex.getRequest().getHeaders().getFirst("Authorization");
+        if (cab == null || !cab.startsWith("Bearer ")) return rechazar(ex, HttpStatus.UNAUTHORIZED);
+        Optional<Jwt.Claims> c = auth.validar(cab.substring(7).trim());
+        if (c.isEmpty()) return rechazar(ex, HttpStatus.UNAUTHORIZED);
+        for (String r : roles) if (r.equals(c.get().rol())) return chain.filter(ex);
+        return rechazar(ex, HttpStatus.FORBIDDEN);
+    }
+
+    private Mono<Void> rechazar(ServerWebExchange ex, HttpStatus estado) {
+        ex.getResponse().setStatusCode(estado);
+        String origen = ex.getRequest().getHeaders().getOrigin();     // sin esto el navegador ve un error de CORS en vez del 401/429
+        if (origen != null && props.origenesPermitidos().contains(origen)) {
+            ex.getResponse().getHeaders().set("Access-Control-Allow-Origin", origen);
+            ex.getResponse().getHeaders().set("Access-Control-Allow-Credentials", "true");
+            ex.getResponse().getHeaders().set("Vary", "Origin");
+        }
+        if (estado == HttpStatus.TOO_MANY_REQUESTS) ex.getResponse().getHeaders().add("Retry-After", "60");
+        return ex.getResponse().setComplete();
+    }
+
+    /** Que se exige para cada metodo y ruta. Todo lo que no figura exige ADMIN (por ejemplo las rutas del descubrimiento /ms-xxx/**). */
+    enum Requisito {
+        PUBLICO, CHOFER_O_ADMIN, AUTENTICADO_ADMIN;
+
+        static Requisito de(String metodo, String path) {
+            boolean lectura = metodo.equals("GET") || metodo.equals("HEAD");
+            if (path.equals("/auth/login")) return PUBLICO;
+            if (path.startsWith("/auth/")) return path.equals("/auth/yo") ? CHOFER_O_ADMIN : AUTENTICADO_ADMIN;
+            if (path.equals("/seguimiento/posicion") && metodo.equals("POST")) return CHOFER_O_ADMIN;
+            if (startsWithAny(path, "/ruta", "/paradero", "/seguimiento", "/micro", "/empresa")) return lectura ? PUBLICO : AUTENTICADO_ADMIN;
+            if (path.startsWith("/pasajero")) return PUBLICO;                                  // alias anonimo: sin cuenta
+            return AUTENTICADO_ADMIN;                                                           // /chofer, /asignacion y lo desconocido
+        }
+
+        private static boolean startsWithAny(String path, String... prefijos) {
+            for (String p : prefijos) if (path.equals(p) || path.startsWith(p + "/")) return true;
+            return false;
+        }
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/ClienteIp.java}
+Obtiene la IP real del visitante; solo confía en la cabecera de Cloudflare si se activó \texttt{CONFIAR\_CLOUDFLARE}.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import org.springframework.http.server.reactive.ServerHttpRequest;
+
+/** IP real del cliente. Solo se confia en CF-Connecting-IP cuando el gateway esta detras de Cloudflare (CONFIAR_CLOUDFLARE=true). */
+public final class ClienteIp {
+    private ClienteIp() { }
+
+    public static String de(ServerHttpRequest req, boolean confiarCloudflare) {
+        if (confiarCloudflare) {
+            String cf = req.getHeaders().getFirst("CF-Connecting-IP");
+            if (cf != null && !cf.isBlank()) return cf.trim();
+        }
+        return req.getRemoteAddress() != null && req.getRemoteAddress().getAddress() != null
+                ? req.getRemoteAddress().getAddress().getHostAddress() : "desconocida";
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/CodigosChofer.java}
+Códigos de acceso de los choferes (8 caracteres sin letras ambiguas) que emite y revoca el administrador; se guardan en un archivo del volumen del Gateway.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Codigos de acceso de los choferes. Los emite el administrador; se guardan en un archivo (una linea por codigo) y se pueden revocar. */
+public class CodigosChofer {
+
+    public record Codigo(String codigo, String nombre, String emitido) { }
+
+    private static final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // sin 0/O/1/I para no confundir al teclear
+    private final SecureRandom azar = new SecureRandom();
+    private final Map<String, Codigo> codigos = new ConcurrentHashMap<>();
+    private final Path archivo;
+
+    public CodigosChofer(Path archivo) {
+        this.archivo = archivo;
+        cargar();
+    }
+
+    public synchronized Codigo emitir(String nombre) {
+        String limpio = nombre == null ? "" : nombre.replaceAll("[|\\r\\n]", " ").trim();
+        if (limpio.isEmpty() || limpio.length() > 60) throw new IllegalArgumentException("El nombre del chofer es obligatorio (maximo 60 caracteres)");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 8; i++) sb.append(ALFABETO.charAt(azar.nextInt(ALFABETO.length())));
+        Codigo c = new Codigo(sb.toString(), limpio, Instant.now().toString());
+        codigos.put(c.codigo(), c);
+        guardar();
+        return c;
+    }
+
+    public Codigo buscar(String codigo) {
+        return codigo == null ? null : codigos.get(codigo.trim().toUpperCase());
+    }
+
+    public List<Codigo> listar() {
+        List<Codigo> l = new ArrayList<>(codigos.values());
+        l.sort((a, b) -> a.emitido().compareTo(b.emitido()));
+        return l;
+    }
+
+    public synchronized boolean revocar(String codigo) {
+        boolean r = codigos.remove(codigo == null ? "" : codigo.trim().toUpperCase()) != null;
+        if (r) guardar();
+        return r;
+    }
+
+    private void cargar() {
+        try {
+            if (archivo == null || !Files.exists(archivo)) return;
+            for (String linea : Files.readAllLines(archivo, StandardCharsets.UTF_8)) {
+                String[] p = linea.split("\\|", 3);
+                if (p.length == 3) codigos.put(p[0], new Codigo(p[0], p[1], p[2]));
+            }
+        } catch (IOException ignorado) { /* sin archivo previo: se empieza vacio */ }
+    }
+
+    private void guardar() {
+        if (archivo == null) return;
+        try {
+            if (archivo.getParent() != null) Files.createDirectories(archivo.getParent());
+            List<String> lineas = new ArrayList<>();
+            for (Codigo c : listar()) lineas.add(c.codigo() + "|" + c.nombre() + "|" + c.emitido());
+            Files.write(archivo, lineas, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo guardar el archivo de codigos de chofer", e);
+        }
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/Jwt.java}
+Token firmado HS256 sin dependencias externas: crea y valida (firma, vencimiento) la sesión de 8 horas; compara firmas en tiempo constante.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** JWT minimo (HS256) sin dependencias: cabecera.carga.firma en Base64 URL. El contenido es solo sub, rol y exp. */
+public final class Jwt {
+
+    public record Claims(String sub, String rol, long exp) { }
+
+    private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
+    private static final String CABECERA = B64.encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+    private static final Pattern SUB = Pattern.compile("\"sub\":\"([^\"]*)\"");
+    private static final Pattern ROL = Pattern.compile("\"rol\":\"([A-Z_]+)\"");
+    private static final Pattern EXP = Pattern.compile("\"exp\":(\\d+)");
+
+    private final byte[] secreto;
+
+    public Jwt(String secreto) {
+        if (secreto == null || secreto.length() < 16) throw new IllegalArgumentException("El secreto JWT debe tener al menos 16 caracteres");
+        this.secreto = secreto.getBytes(StandardCharsets.UTF_8);
+    }
+
+    public String crear(String sub, String rol, long ttlSegundos) {
+        String limpio = sub.replace("\\", "").replace("\"", "");
+        String carga = "{\"sub\":\"" + limpio + "\",\"rol\":\"" + rol + "\",\"exp\":" + (Instant.now().getEpochSecond() + ttlSegundos) + "}";
+        String cuerpo = CABECERA + "." + B64.encodeToString(carga.getBytes(StandardCharsets.UTF_8));
+        return cuerpo + "." + B64.encodeToString(firmar(cuerpo));
+    }
+
+    /** Devuelve las claims si la firma es correcta y no vencio; vacio en cualquier otro caso. */
+    public Optional<Claims> validar(String token) {
+        try {
+            if (token == null) return Optional.empty();
+            String[] p = token.split("\\.");
+            if (p.length != 3 || !p[0].equals(CABECERA)) return Optional.empty();
+            byte[] esperada = firmar(p[0] + "." + p[1]);
+            byte[] recibida = Base64.getUrlDecoder().decode(p[2]);
+            if (!MessageDigest.isEqual(esperada, recibida)) return Optional.empty();   // comparacion en tiempo constante
+            String carga = new String(Base64.getUrlDecoder().decode(p[1]), StandardCharsets.UTF_8);
+            Matcher s = SUB.matcher(carga), r = ROL.matcher(carga), e = EXP.matcher(carga);
+            if (!s.find() || !r.find() || !e.find()) return Optional.empty();
+            long exp = Long.parseLong(e.group(1));
+            if (exp < Instant.now().getEpochSecond()) return Optional.empty();
+            return Optional.of(new Claims(s.group(1), r.group(1), exp));
+        } catch (RuntimeException ex) {
+            return Optional.empty();
+        }
+    }
+
+    private byte[] firmar(String texto) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secreto, "HmacSHA256"));
+            return mac.doFinal(texto.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/LimiteTasa.java}
+Limitador por IP con ventana de un minuto; descarta lo viejo para no crecer sin fin.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Limitador por clave (IP) con ventana de un minuto. Es la defensa de la aplicacion; contra ataques de volumen se usa Cloudflare delante. */
+public class LimiteTasa {
+
+    private record Ventana(long inicio, int cuenta) { }
+
+    private final Map<String, Ventana> ventanas = new ConcurrentHashMap<>();
+    private volatile long ultimaLimpieza = System.currentTimeMillis();
+
+    /** @return true si la peticion se permite. */
+    public boolean permitir(String clave, int maximoPorMinuto) {
+        long ahora = System.currentTimeMillis();
+        limpiar(ahora);
+        Ventana v = ventanas.merge(clave, new Ventana(ahora, 1), (a, b) -> ahora - a.inicio() >= 60_000 ? new Ventana(ahora, 1) : new Ventana(a.inicio(), a.cuenta() + 1));
+        return v.cuenta() <= maximoPorMinuto;
+    }
+
+    private void limpiar(long ahora) {
+        if (ahora - ultimaLimpieza < 60_000) return;
+        ultimaLimpieza = ahora;
+        ventanas.entrySet().removeIf(e -> ahora - e.getValue().inicio() >= 120_000);   // evita que el mapa crezca sin fin
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/PropiedadesSeguridad.java}
+Valores de seguridad leídos de la configuración (límites, duración de la sesión, origen permitido).
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.Set;
+
+/** Valores de trafiqueishon.seguridad.* (se rellenan con variables de entorno, ver application.yml). */
+@ConfigurationProperties(prefix = "trafiqueishon.seguridad")
+public class PropiedadesSeguridad {
+    private String adminUsuario = "admin";
+    private String adminClave = "";
+    private String jwtSecreto = "";
+    private long ttlHoras = 8;
+    private String datosDir = "datos";
+    private boolean confiarCloudflare = false;
+    private int limiteGeneral = 6000;
+    private int limitePasajero = 10;
+    private String frontendUrl = "http://localhost:4200";
+
+    public String getFrontendUrl() { return frontendUrl; }
+    public void setFrontendUrl(String v) { this.frontendUrl = v; }
+    public Set<String> origenesPermitidos() { return new java.util.HashSet<>(java.util.List.of("http://localhost:4200", frontendUrl.replaceAll("/+$", ""))); }
+    public String getAdminUsuario() { return adminUsuario; }
+    public void setAdminUsuario(String v) { this.adminUsuario = v; }
+    public String getAdminClave() { return adminClave; }
+    public void setAdminClave(String v) { this.adminClave = v; }
+    public String getJwtSecreto() { return jwtSecreto; }
+    public void setJwtSecreto(String v) { this.jwtSecreto = v; }
+    public long getTtlHoras() { return ttlHoras; }
+    public void setTtlHoras(long v) { this.ttlHoras = v; }
+    public String getDatosDir() { return datosDir; }
+    public void setDatosDir(String v) { this.datosDir = v; }
+    public boolean isConfiarCloudflare() { return confiarCloudflare; }
+    public void setConfiarCloudflare(boolean v) { this.confiarCloudflare = v; }
+    public int getLimiteGeneral() { return limiteGeneral; }
+    public void setLimiteGeneral(int v) { this.limiteGeneral = v; }
+    public int getLimitePasajero() { return limitePasajero; }
+    public void setLimitePasajero(int v) { this.limitePasajero = v; }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/main/java/com/ejemplo/msgatewayserver/seguridad/SeguridadConfig.java}
+Crea los componentes de seguridad; si faltan la clave o el secreto, genera unos temporales y lo advierte en el registro.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.util.HexFormat;
+
+@Configuration
+@EnableConfigurationProperties(PropiedadesSeguridad.class)
+public class SeguridadConfig {
+    private static final Logger log = LoggerFactory.getLogger(SeguridadConfig.class);
+
+    private static String aleatorio(int bytes) {
+        byte[] b = new byte[bytes];
+        new SecureRandom().nextBytes(b);
+        return HexFormat.of().formatHex(b);
+    }
+
+    @Bean
+    Jwt jwt(PropiedadesSeguridad p) {
+        String s = p.getJwtSecreto();
+        if (s == null || s.length() < 16) {
+            s = aleatorio(32);
+            log.warn("No hay JWT_SECRETO: se uso uno temporal; las sesiones se cierran al reiniciar el gateway. Defina JWT_SECRETO en produccion.");
+        }
+        return new Jwt(s);
+    }
+
+    @Bean
+    CodigosChofer codigosChofer(PropiedadesSeguridad p) {
+        return new CodigosChofer(Path.of(p.getDatosDir(), "codigos-chofer.txt"));
+    }
+
+    @Bean
+    Autenticacion autenticacion(PropiedadesSeguridad p, Jwt jwt, CodigosChofer codigos) {
+        String clave = p.getAdminClave();
+        if (clave == null || clave.length() < 8) {
+            clave = aleatorio(9);
+            log.warn("No hay ADMIN_CLAVE: clave TEMPORAL del administrador (usuario '{}') = {}   (defina ADMIN_CLAVE en produccion)", p.getAdminUsuario(), clave);
+        }
+        return new Autenticacion(p.getAdminUsuario(), clave, jwt, codigos, p.getTtlHoras() * 3600);
+    }
+
+    @Bean
+    LimiteTasa limiteTasa() { return new LimiteTasa(); }
+
+    @Bean
+    AutorizacionFilter autorizacionFilter(Autenticacion a, LimiteTasa l, PropiedadesSeguridad p) { return new AutorizacionFilter(a, l, p); }
+}
+\end{lstlisting}
+
 \subsubsection{ms-gateway-server/src/main/resources/application.yml}
-Configuración mínima de arranque: nombre del servicio y dirección del Config Server (el resto se descarga de él).
+Arranque del Gateway y variables de seguridad (usuario y clave del administrador, secreto del token, límites por IP, Cloudflare); los secretos vienen de variables de entorno.
 
 \begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
 spring:
@@ -336,6 +954,19 @@ spring:
     active: development
   config:
     import: optional:configserver:http://${CONFIG_USER:root}:${CONFIG_PASSWORD:123456}@${CONFIG_HOST:localhost}:7070
+
+# Seguridad del gateway (los secretos NO van en Git: vienen de variables de entorno / .env)
+trafiqueishon:
+  seguridad:
+    admin-usuario: ${ADMIN_USUARIO:admin}
+    admin-clave: ${ADMIN_CLAVE:}          # vacia = se genera una clave temporal y se imprime en el log
+    jwt-secreto: ${JWT_SECRETO:}          # vacio = secreto temporal (las sesiones mueren al reiniciar)
+    ttl-horas: ${SESION_HORAS:8}
+    datos-dir: ${DATOS_DIR:datos}
+    confiar-cloudflare: ${CONFIAR_CLOUDFLARE:false}
+    limite-general: ${LIMITE_GENERAL:6000}     # peticiones/min por IP (alto a proposito: muchos celulares comparten una IP en redes moviles)
+    limite-pasajero: ${LIMITE_PASAJERO:10}     # altas de alias por minuto y por IP
+    frontend-url: ${FRONTEND_URL:http://localhost:4200}
 \end{lstlisting}
 
 
@@ -3640,7 +4271,7 @@ spring:
 
 
 \subsection{Aplicación web (Angular 22)}
-Mapa del pasajero con las rutas cercanas y las micros en vivo, y las pantallas de administración de rutas, empresas y micros con su personalizador. Incluye tres interceptores HTTP (carga, errores y cabeceras).
+Mapa del pasajero con las rutas cercanas y las micros en vivo; pantalla de ingreso con tres modos (pasajero, chofer, administrador); pantalla del chofer que comparte el GPS; y las pantallas del administrador (rutas, empresas, micros y códigos de chofer). Es una aplicación web progresiva (PWA) instalable. Incluye cuatro interceptores HTTP (acceso, carga, errores y cabeceras) y una guarda de rutas por rol.
 
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{7.5cm}@{}}
 \caption{Archivos de \texttt{ms-frontend}}\label{tab:mod-ms-frontend}\\
@@ -3649,11 +4280,13 @@ Archivo & Líneas & Qué hace\\
 \midrule
 \endhead
 \texttt{Dockerfile} & 16 & Construcción de la imagen en dos etapas (compilación y ejecución) con usuario sin privilegios.\\
-\texttt{nginx.conf} & 10 & Servidor web del frontend: rutas de Angular, compresión y caché del mapa de calles.\\
-\texttt{app.config.ts} & 17 & Configuración de la aplicación: rutas, cliente HTTP y los tres interceptores.\\
-\texttt{app.html} & 32 & Plantilla de la barra superior y de las notificaciones.\\
-\texttt{app.routes.ts} & 14 & Rutas de la aplicación: mapa, rutas, empresas y micros.\\
-\texttt{app.ts} & 27 & Componente raíz: barra superior (oculta en el mapa) y botón de tema.\\
+\texttt{nginx.conf} & 12 & Servidor web del frontend: rutas de Angular, compresión y caché del mapa de calles.\\
+\texttt{app.config.ts} & 18 & Configuración de la aplicación: rutas, cliente HTTP y los cuatro interceptores.\\
+\texttt{app.html} & 36 & Plantilla de la barra superior y de las notificaciones.\\
+\texttt{app.routes.ts} & 22 & Rutas de la aplicación; las pantallas del administrador y del chofer están protegidas por rol.\\
+\texttt{app.ts} & 29 & Componente raíz: barra superior (oculta en el mapa) y botón de tema.\\
+\texttt{rol.guard.ts} & 10 & Guarda de rutas: solo deja abrir una pantalla a quien tiene el rol necesario.\\
+\texttt{auth.interceptor.ts} & 17 & Interceptor: agrega el token a cada llamada al Gateway y cierra la sesión si responde 401.\\
 \texttt{contexto.ts} & 5 & Marca las peticiones «silenciosas» (consultas de fondo del mapa) para que no muestren carga ni errores.\\
 \texttt{error.interceptor.ts} & 33 & Interceptor: convierte los errores HTTP en avisos legibles para el usuario.\\
 \texttt{headers.interceptor.ts} & 26 & Interceptor: agrega cabeceras comunes a cada petición.\\
@@ -3661,25 +4294,33 @@ Archivo & Líneas & Qué hace\\
 \texttt{empresa.ts} & 7 & Modelo de datos de empresa.\\
 \texttt{micro.ts} & 22 & Modelo de datos de micro y de su apariencia.\\
 \texttt{ruta.ts} & 7 & Modelo de datos de ruta.\\
+\texttt{chofer-page.html} & 29 & Plantilla de la pantalla del chofer.\\
+\texttt{chofer-page.ts} & 75 & Pantalla del chofer: elige micro y sentido y envía su GPS cada 4 s; mantiene la pantalla encendida.\\
+\texttt{choferes-page.html} & 22 & Plantilla de la pantalla de choferes.\\
+\texttt{choferes-page.ts} & 34 & Pantalla del administrador para emitir y revocar códigos de chofer.\\
 \texttt{empresa-page.html} & 51 & Pantalla de empresas: formulario y tabla.\\
 \texttt{empresa-page.ts} & 78 & Lógica de la pantalla de empresas (CRUD).\\
-\texttt{mapa-page.html} & 117 & Panel flotante del pasajero: líneas, micro más cercana, tiempos y paraderos.\\
-\texttt{mapa-page.ts} & 513 & Lógica del mapa: calles locales, ubicación, rutas cercanas, trazado de ida y vuelta, paraderos y micros en vivo con movimiento suave.\\
+\texttt{login-page.html} & 52 & Plantilla de Ingresar: pestañas Pasajero, Chofer y Administrador.\\
+\texttt{login-page.ts} & 49 & Lógica de la pantalla Ingresar (tres modos) y manejo de errores de inicio de sesión.\\
+\texttt{mapa-page.html} & 126 & Panel flotante del pasajero: líneas, micro más cercana, tiempos y paraderos.\\
+\texttt{mapa-page.ts} & 519 & Lógica del mapa: calles locales, ubicación, rutas cercanas, trazado de ida y vuelta, paraderos y micros en vivo con movimiento suave.\\
 \texttt{micro-page.html} & 142 & Pantalla de micros: formulario, personalizador con vista previa y tabla.\\
 \texttt{micro-page.ts} & 158 & Lógica de la pantalla de micros y del personalizador de aspecto.\\
 \texttt{ruta-page.html} & 50 & Pantalla de rutas: formulario y tabla.\\
 \texttt{ruta-page.ts} & 78 & Lógica de la pantalla de rutas (CRUD).\\
+\texttt{auth.service.ts} & 59 & Sesión del administrador o chofer: inicia y cierra sesión, guarda el token y detecta si venció.\\
 \texttt{empresa.service.ts} & 31 & Cliente HTTP de empresas.\\
 \texttt{loading.service.ts} & 15 & Estado del indicador de carga.\\
 \texttt{mapa.service.ts} & 96 & Cliente HTTP del mapa: rutas cercanas, micros en vivo, ETA y apariencias.\\
 \texttt{micro.service.ts} & 31 & Cliente HTTP de micros.\\
 \texttt{notificacion.service.ts} & 30 & Avisos emergentes de éxito y de error.\\
+\texttt{pasajero.service.ts} & 54 & Alias anónimo del pasajero: se crea al elegir una línea, guarda consultas solo si se activa «Ayudar a mejorar» y puede borrarse todo.\\
 \texttt{ruta.service.ts} & 31 & Cliente HTTP de rutas.\\
 \texttt{tema.service.ts} & 36 & Tres temas de color (Clásico, Oscuro, Claro) recordados en el navegador.\\
-\texttt{vehiculo.ts} & 88 & Dibujo de la micro: cuadrito de color con borde y bus de lado; paleta y validación de colores.\\
+\texttt{vehiculo.ts} & 92 & Dibujo de la micro: círculo de color con borde blanco y bus de frente (oscuro si la micro es clara); paleta y validación de colores.\\
 \texttt{environment.development.ts} & 4 & Dirección del Gateway para desarrollo.\\
 \texttt{environment.ts} & 4 & Dirección del Gateway para producción.\\
-\texttt{src/index.html} & 13 & Página base de Angular.\\
+\texttt{src/index.html} & 22 & Página base de Angular.\\
 \texttt{src/main.ts} & 6 & Punto de arranque de la aplicación.\\
 \bottomrule
 \end{longtable}
@@ -3718,12 +4359,14 @@ server {
   gzip_types *;
   gzip_min_length 1024;
   location /mapas/ { expires 7d; add_header Cache-Control "public"; }
+  location = /sw.js { add_header Cache-Control "no-cache"; }
+  location = /manifest.webmanifest { default_type application/manifest+json; }
   location / { try_files $uri $uri/ /index.html; }
 }
 \end{lstlisting}
 
 \subsubsection{ms-frontend/src/app/app.config.ts}
-Configuración de la aplicación: rutas, cliente HTTP y los tres interceptores.
+Configuración de la aplicación: rutas, cliente HTTP y los cuatro interceptores.
 
 \begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
@@ -3732,6 +4375,7 @@ import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { headersInterceptor } from './interceptors/headers.interceptor';
 import { loadingInterceptor } from './interceptors/loading.interceptor';
+import { authInterceptor } from './interceptors/auth.interceptor';
 import { errorInterceptor } from './interceptors/error.interceptor';
 
 export const appConfig: ApplicationConfig = {
@@ -3739,7 +4383,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(
-      withInterceptors([headersInterceptor, loadingInterceptor, errorInterceptor])
+      withInterceptors([authInterceptor, headersInterceptor, loadingInterceptor, errorInterceptor])
     )
   ]
 };
@@ -3757,9 +4401,13 @@ Plantilla de la barra superior y de las notificaciones.
   </div>
   <nav>
     <a routerLink="/mapa" routerLinkActive="activo">Mapa</a>
-    <a routerLink="/rutas" routerLinkActive="activo">Rutas</a>
-    <a routerLink="/empresas" routerLinkActive="activo">Empresas</a>
-    <a routerLink="/micros" routerLinkActive="activo">Micros</a>
+    @if (auth.esAdmin()) {
+      <a routerLink="/rutas" routerLinkActive="activo">Rutas</a>
+      <a routerLink="/empresas" routerLinkActive="activo">Empresas</a>
+      <a routerLink="/micros" routerLinkActive="activo">Micros</a>
+      <a routerLink="/choferes" routerLinkActive="activo">Choferes</a>
+      <button class="tema" type="button" (click)="auth.salir()">Salir ({{ auth.sesion()?.nombre }})</button>
+    }
     <button class="tema" type="button" (click)="temaService.alternar()"
             [attr.aria-label]="'Cambiar el tema (ahora ' + nombreTema[temaService.tema()] + ')'">
       ?<span class="tema-texto"> Tema: {{ nombreTema[temaService.tema()] }}</span>
@@ -3784,7 +4432,7 @@ Plantilla de la barra superior y de las notificaciones.
 \end{lstlisting}
 
 \subsubsection{ms-frontend/src/app/app.routes.ts}
-Rutas de la aplicación: mapa, rutas, empresas y micros.
+Rutas de la aplicación; las pantallas del administrador y del chofer están protegidas por rol.
 
 \begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
 import { Routes } from '@angular/router';
@@ -3792,12 +4440,20 @@ import { MapaPage } from './pages/mapa/mapa-page';
 import { RutaPage } from './pages/ruta/ruta-page';
 import { EmpresaPage } from './pages/empresa/empresa-page';
 import { MicroPage } from './pages/micro/micro-page';
+import { LoginPage } from './pages/login/login-page';
+import { ChoferPage } from './pages/chofer/chofer-page';
+import { ChoferesPage } from './pages/choferes/choferes-page';
+import { exigirRol } from './guards/rol.guard';
 
 export const routes: Routes = [
   { path: 'mapa', component: MapaPage },
-  { path: 'rutas', component: RutaPage },
-  { path: 'empresas', component: EmpresaPage },
-  { path: 'micros', component: MicroPage },
+  { path: 'ingresar', component: LoginPage },
+  { path: 'chofer', component: ChoferPage, canActivate: [exigirRol('CHOFER', 'ADMIN')] },
+  { path: 'admin', redirectTo: 'rutas', pathMatch: 'full' },
+  { path: 'rutas', component: RutaPage, canActivate: [exigirRol('ADMIN')] },
+  { path: 'empresas', component: EmpresaPage, canActivate: [exigirRol('ADMIN')] },
+  { path: 'micros', component: MicroPage, canActivate: [exigirRol('ADMIN')] },
+  { path: 'choferes', component: ChoferesPage, canActivate: [exigirRol('ADMIN')] },
   { path: '', redirectTo: 'mapa', pathMatch: 'full' },
   { path: '**', redirectTo: 'mapa' }
 ];
@@ -3814,6 +4470,7 @@ import { filter, map } from 'rxjs';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LoadingService } from './services/loading.service';
 import { NOMBRE_TEMA, TemaService } from './services/tema.service';
+import { AuthService } from './services/auth.service';
 import { NotificacionService } from './services/notificacion.service';
 
 @Component({
@@ -3830,10 +4487,50 @@ export class App {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(e => (e as NavigationEnd).urlAfterRedirects)),
     { initialValue: this.router.url });
   /** En el mapa no hay barra superior: el menu va dentro del panel flotante, como en TrafiTrack. */
-  protected readonly enMapa = computed(() => this.url().startsWith('/mapa') || this.url() === '/');
+  protected readonly enMapa = computed(() => this.url().startsWith('/mapa') || this.url() === '/' || this.url().startsWith('/ingresar') || /^\/chofer(\?|$)/.test(this.url()));
+  protected readonly auth = inject(AuthService);
   protected readonly loading = inject(LoadingService);
   protected readonly notificacion = inject(NotificacionService);
 }
+\end{lstlisting}
+
+\subsubsection{ms-frontend/src/app/guards/rol.guard.ts}
+Guarda de rutas: solo deja abrir una pantalla a quien tiene el rol necesario.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService, Rol } from '../services/auth.service';
+
+/** Deja pasar solo si hay sesion con alguno de los roles; si no, manda a /ingresar. (La proteccion real esta en el gateway.) */
+export const exigirRol = (...roles: Rol[]): CanActivateFn => () => {
+  const auth = inject(AuthService);
+  const r = auth.rol();
+  return r && roles.includes(r) ? true : inject(Router).createUrlTree(['/ingresar']);
+};
+\end{lstlisting}
+
+\subsubsection{ms-frontend/src/app/interceptors/auth.interceptor.ts}
+Interceptor: agrega el token a cada llamada al Gateway y cierra la sesión si responde 401.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../services/auth.service';
+
+/** Agrega el token a las llamadas al gateway y, si el gateway responde 401, cierra la sesion. */
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const auth = inject(AuthService);
+  const token = auth.token();
+  const alGateway = req.url.startsWith(environment.apiUrl);
+  const peticion = token && alGateway ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+  return next(peticion).pipe(catchError((e: HttpErrorResponse) => {
+    if (e.status === 401 && token && !req.url.endsWith('/auth/login')) auth.expirada();
+    return throwError(() => e);
+  }));
+};
 \end{lstlisting}
 
 \subsubsection{ms-frontend/src/app/interceptors/contexto.ts}
@@ -3990,6 +4687,190 @@ export interface Ruta {
 }
 \end{lstlisting}
 
+\subsubsection{ms-frontend/src/app/pages/chofer/chofer-page.html}
+Plantilla de la pantalla del chofer.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+<div class="ingreso">
+  <section class="tarjeta">
+    <a class="volver" routerLink="/mapa">< Ver el mapa</a>
+    <div class="cab">
+      <span class="logo" aria-hidden="true">[bus]</span>
+      <div><h1>Hola, {{ auth.sesion()?.nombre }}</h1><small>Pantalla del chofer</small></div>
+    </div>
+    <label>Tu micro
+      <select [(ngModel)]="placa" [disabled]="transmitiendo()">
+        <option value="" disabled>Selecciona la placa...</option>
+        @for (m of lista(); track m.placa) { <option [value]="m.placa">{{ m.placa }} · Línea {{ m.ruta?.codigo ?? m.rutaId }}</option> }
+      </select>
+    </label>
+    <label>Sentido
+      <select [(ngModel)]="sentido" [disabled]="transmitiendo()">
+        <option value="IDA">Ida</option>
+        <option value="VUELTA">Vuelta</option>
+      </select>
+    </label>
+    <p role="status"><b>{{ estado() }}</b>@if (enviadas() > 0) { · {{ enviadas() }} envíos }</p>
+    @if (!transmitiendo()) {
+      <button class="boton" type="button" (click)="iniciar()" [disabled]="!placa">Iniciar recorrido</button>
+    } @else {
+      <button class="boton peligro" type="button" (click)="detener()">Terminar recorrido</button>
+    }
+    <button type="button" class="enlace" (click)="auth.salir()">Cerrar sesión</button>
+    <small class="nota">Mantén esta pantalla abierta mientras conduces. Solo se comparte la posición de la micro, nunca la de los pasajeros.</small>
+  </section>
+</div>
+\end{lstlisting}
+
+\subsubsection{ms-frontend/src/app/pages/chofer/chofer-page.ts}
+Pantalla del chofer: elige micro y sentido y envía su GPS cada 4 s; mantiene la pantalla encendida.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { HttpClient } from '@angular/common/http';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
+import { silencioso } from '../../interceptors/contexto';
+import { Micro } from '../../models/micro';
+import { AuthService } from '../../services/auth.service';
+import { MicroService } from '../../services/micro.service';
+import { NotificacionService } from '../../services/notificacion.service';
+
+/** Pantalla del chofer: elige su micro y sentido y comparte su posicion GPS cada pocos segundos. */
+@Component({
+  selector: 'app-chofer-page',
+  imports: [FormsModule, RouterLink],
+  templateUrl: './chofer-page.html',
+  styleUrl: '../login/login-page.css'
+})
+export class ChoferPage implements OnInit, OnDestroy {
+  private readonly http = inject(HttpClient);
+  private readonly micros = inject(MicroService);
+  private readonly aviso = inject(NotificacionService);
+  protected readonly auth = inject(AuthService);
+  readonly lista = signal<Micro[]>([]);
+  readonly transmitiendo = signal(false);
+  readonly estado = signal('Elige tu micro para empezar.');
+  readonly enviadas = signal(0);
+  placa = '';
+  sentido: 'IDA' | 'VUELTA' = 'IDA';
+  private vigilancia: number | null = null;
+  private ultimoEnvio = 0;
+  private bloqueo: { release(): Promise<void> } | null = null;
+
+  ngOnInit(): void {
+    this.micros.listar().subscribe(l => this.lista.set(l.filter(m => m.estado === 'OPERATIVO' && m.rutaId)));
+  }
+
+  ngOnDestroy(): void { this.detener(); }
+
+  iniciar(): void {
+    const micro = this.lista().find(m => m.placa === this.placa);
+    if (!micro?.rutaId) { this.aviso.error('Elige una micro con ruta asignada'); return; }
+    if (!('geolocation' in navigator)) { this.estado.set('Este dispositivo no tiene GPS.'); return; }
+    this.transmitiendo.set(true);
+    this.estado.set('Buscando señal GPS...');
+    (navigator as any).wakeLock?.request('screen').then((l: any) => (this.bloqueo = l)).catch(() => undefined);
+    this.vigilancia = navigator.geolocation.watchPosition(
+      pos => this.enviar(micro, pos),
+      err => this.estado.set(err.code === 1 ? 'Permiso de ubicación denegado. Actívalo en el navegador (requiere HTTPS).' : 'No se pudo leer el GPS.'),
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+  }
+
+  detener(): void {
+    if (this.vigilancia !== null) navigator.geolocation.clearWatch(this.vigilancia);
+    this.vigilancia = null;
+    this.bloqueo?.release().catch(() => undefined);
+    this.bloqueo = null;
+    if (this.transmitiendo()) this.estado.set('Transmisión detenida.');
+    this.transmitiendo.set(false);
+  }
+
+  private enviar(micro: Micro, pos: GeolocationPosition): void {
+    const ahora = Date.now();
+    if (ahora - this.ultimoEnvio < 4000) return;   // una posicion cada 4 s
+    this.ultimoEnvio = ahora;
+    const kmh = pos.coords.speed != null ? Math.min(120, Math.max(0, pos.coords.speed * 3.6)) : 0;
+    this.http.post(`${environment.apiUrl}/seguimiento/posicion`, {
+      placa: micro.placa, rutaId: micro.rutaId, sentido: this.sentido,
+      lat: pos.coords.latitude, lon: pos.coords.longitude, velocidadKmh: Math.round(kmh)
+    }, { context: silencioso() }).subscribe({
+      next: () => { this.enviadas.update(n => n + 1); this.estado.set('Transmitiendo tu posición ?'); },
+      error: e => this.estado.set(e.status === 401 ? 'Tu código ya no es válido. Vuelve a ingresar.' : e.status === 429 ? 'Demasiados envíos, espera un momento.' : 'No se pudo enviar (¿sin internet?). Reintentando...')
+    });
+  }
+}
+\end{lstlisting}
+
+\subsubsection{ms-frontend/src/app/pages/choferes/choferes-page.html}
+Plantilla de la pantalla de choferes.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+<section class="card">
+  <h2>Nuevo código de chofer</h2>
+  <form class="form" (ngSubmit)="emitir()">
+    <label>Nombre del chofer
+      <input name="nombre" [(ngModel)]="nombre" maxlength="60" placeholder="Ej. Juan Pérez" required>
+    </label>
+    <div class="acciones"><button type="submit" [disabled]="!nombre.trim()">Generar código</button></div>
+  </form>
+  <small>Entrégale el código de 8 caracteres en persona. Con él entra por ?Chofer? y comparte la posición de su micro.</small>
+</section>
+<section class="card">
+  <h2>Choferes con acceso</h2>
+  <table>
+    <thead><tr><th>Chofer</th><th>Código</th><th>Emitido</th><th></th></tr></thead>
+    <tbody>
+      @for (c of codigos(); track c.codigo) {
+        <tr><td>{{ c.nombre }}</td><td><code>{{ c.codigo }}</code></td><td>{{ c.emitido.slice(0, 10) }}</td>
+          <td class="acciones"><button type="button" class="peligro" (click)="revocar(c)">Revocar</button></td></tr>
+      } @empty { <tr><td colspan="4">Aún no hay códigos emitidos.</td></tr> }
+    </tbody>
+  </table>
+</section>
+\end{lstlisting}
+
+\subsubsection{ms-frontend/src/app/pages/choferes/choferes-page.ts}
+Pantalla del administrador para emitir y revocar códigos de chofer.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
+import { NotificacionService } from '../../services/notificacion.service';
+
+interface Codigo { codigo: string; nombre: string; emitido: string; }
+
+/** El administrador emite y revoca los codigos de acceso de los choferes. */
+@Component({ selector: 'app-choferes-page', imports: [FormsModule], templateUrl: './choferes-page.html' })
+export class ChoferesPage implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly aviso = inject(NotificacionService);
+  private readonly url = `${environment.apiUrl}/auth/codigos`;
+  readonly codigos = signal<Codigo[]>([]);
+  nombre = '';
+
+  ngOnInit(): void { this.cargar(); }
+
+  cargar(): void { this.http.get<Codigo[]>(this.url).subscribe(c => this.codigos.set(c)); }
+
+  emitir(): void {
+    this.http.post<Codigo>(this.url, { nombre: this.nombre }).subscribe(c => {
+      this.nombre = '';
+      this.aviso.exito(`Código para ${c.nombre}: ${c.codigo}`);
+      this.cargar();
+    });
+  }
+
+  revocar(c: Codigo): void {
+    if (!confirm(`¿Quitar el acceso de ${c.nombre}? Su sesión se cierra de inmediato.`)) return;
+    this.http.delete(`${this.url}/${c.codigo}`).subscribe(() => { this.aviso.exito('Acceso revocado'); this.cargar(); });
+  }
+}
+\end{lstlisting}
+
 \subsubsection{ms-frontend/src/app/pages/empresa/empresa-page.html}
 Pantalla de empresas: formulario y tabla.
 
@@ -4131,6 +5012,119 @@ export class EmpresaPage implements OnInit {
 }
 \end{lstlisting}
 
+\subsubsection{ms-frontend/src/app/pages/login/login-page.html}
+Plantilla de Ingresar: pestañas Pasajero, Chofer y Administrador.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+<div class="ingreso">
+  <section class="tarjeta">
+    <a class="volver" routerLink="/mapa">< Volver al mapa</a>
+    <div class="cab">
+      <span class="logo"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="#2563eb"/><circle cx="10.5" cy="19" r="1.8" fill="#2563eb"/><circle cx="21.5" cy="19" r="1.8" fill="#2563eb"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
+      <div><h1>Trafiqueishon</h1><small>Elige cómo quieres entrar</small></div>
+    </div>
+
+    <div class="modos" role="tablist">
+      <button type="button" role="tab" [class.on]="modo() === 'pasajero'" [attr.aria-selected]="modo() === 'pasajero'" (click)="elegir('pasajero')">?<span>Pasajero</span></button>
+      <button type="button" role="tab" [class.on]="modo() === 'chofer'" [attr.aria-selected]="modo() === 'chofer'" (click)="elegir('chofer')">[bus]<span>Chofer</span></button>
+      <button type="button" role="tab" [class.on]="modo() === 'admin'" [attr.aria-selected]="modo() === 'admin'" (click)="elegir('admin')">?<span>Administrador</span></button>
+    </div>
+
+    @switch (modo()) {
+      @case ('pasajero') {
+        <p>No necesitas cuenta. La aplicación te asigna un <b>alias anónimo</b> (por ejemplo <i>pasajero-k3x9ab</i>) la primera vez que eliges una línea. Tu ubicación no se guarda.</p>
+        <label class="check">
+          <input type="checkbox" [checked]="pasajero.ayudar()" (change)="pasajero.alternarAyuda()">
+          <span><b>Ayudar a mejorar la aplicación</b><br><small>Guarda, sin tu nombre, qué líneas y paraderos consultas. Se borra a los 90 días. Puedes desactivarlo cuando quieras.</small></span>
+        </label>
+        @if (pasajero.alias()) {
+          <p class="alias">Tu alias: <b>{{ pasajero.alias() }}</b> · <button type="button" class="enlace" (click)="pasajero.borrarMisDatos()">Borrar mis datos</button></p>
+        }
+        <a class="boton" routerLink="/mapa">Ver el mapa</a>
+      }
+      @case ('chofer') {
+        <p>Ingresa el código de 8 caracteres que te dio el administrador de tu empresa.</p>
+        <form (ngSubmit)="entrarChofer()">
+          <label>Código de chofer
+            <input name="codigo" [(ngModel)]="codigo" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Ej. K7M2QX9A" required>
+          </label>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          <button type="submit" [disabled]="enviando() || codigo.trim().length < 8">{{ enviando() ? 'Entrando...' : 'Entrar como chofer' }}</button>
+        </form>
+      }
+      @case ('admin') {
+        <form (ngSubmit)="entrarAdmin()">
+          <label>Usuario
+            <input name="usuario" [(ngModel)]="usuario" autocomplete="username" required>
+          </label>
+          <label>Clave
+            <input name="clave" type="password" [(ngModel)]="clave" autocomplete="current-password" required>
+          </label>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          <button type="submit" [disabled]="enviando() || !usuario || !clave">{{ enviando() ? 'Entrando...' : 'Entrar como administrador' }}</button>
+          <small class="nota">Tras 5 intentos fallidos se bloquea el acceso desde esta conexión por 5 minutos.</small>
+        </form>
+      }
+    }
+  </section>
+</div>
+\end{lstlisting}
+
+\subsubsection{ms-frontend/src/app/pages/login/login-page.ts}
+Lógica de la pantalla Ingresar (tres modos) y manejo de errores de inicio de sesión.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
+import { PasajeroService } from '../../services/pasajero.service';
+
+type Modo = 'pasajero' | 'chofer' | 'admin';
+
+@Component({
+  selector: 'app-login-page',
+  imports: [FormsModule, RouterLink],
+  templateUrl: './login-page.html',
+  styleUrl: './login-page.css'
+})
+export class LoginPage {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  protected readonly pasajero = inject(PasajeroService);
+  readonly modo = signal<Modo>('pasajero');
+  readonly enviando = signal(false);
+  readonly error = signal('');
+  usuario = '';
+  clave = '';
+  codigo = '';
+
+  elegir(m: Modo): void { this.modo.set(m); this.error.set(''); }
+
+  entrarAdmin(): void {
+    this.enviar(this.auth.loginAdmin(this.usuario.trim(), this.clave), '/admin');
+  }
+
+  entrarChofer(): void {
+    this.enviar(this.auth.loginChofer(this.codigo.trim()), '/chofer');
+  }
+
+  private enviar(obs: ReturnType<AuthService['loginAdmin']>, destino: string): void {
+    this.enviando.set(true);
+    this.error.set('');
+    obs.subscribe({
+      next: () => { this.enviando.set(false); this.clave = ''; this.router.navigateByUrl(destino); },
+      error: e => {
+        this.enviando.set(false);
+        this.error.set(e.status === 401 ? 'Usuario, clave o código incorrectos.'
+          : e.status === 429 ? (e.error?.error ?? 'Demasiados intentos. Espere unos minutos.')
+          : e.status === 0 ? 'No hay conexión con el servidor.' : 'No se pudo iniciar sesión.');
+      }
+    });
+  }
+}
+\end{lstlisting}
+
 \subsubsection{ms-frontend/src/app/pages/mapa/mapa-page.html}
 Panel flotante del pasajero: líneas, micro más cercana, tiempos y paraderos.
 
@@ -4156,15 +5150,24 @@ Panel flotante del pasajero: líneas, micro más cercana, tiempos y paraderos.
       <div class="marca">
         <span class="logo"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="#2563eb"/><circle cx="10.5" cy="19" r="1.8" fill="#2563eb"/><circle cx="21.5" cy="19" r="1.8" fill="#2563eb"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
         <div><h1>Trafiqueishon</h1><small>Micros en vivo · Juliaca</small></div>
-        <button class="icb" type="button" (click)="menu.set(!menu())" title="Administración y tema" aria-label="Menú" [class.on]="menu()">...</button>
+        <button class="icb" type="button" (click)="menu.set(!menu())" title="Ingresar y tema" aria-label="Menú" [class.on]="menu()">...</button>
         <button class="icb" type="button" (click)="panelAbierto.set(false)" title="Ocultar panel" aria-label="Ocultar panel"><</button>
       </div>
 
       @if (menu()) {
         <nav class="menu">
-          <a routerLink="/rutas">Rutas</a>
-          <a routerLink="/empresas">Empresas</a>
-          <a routerLink="/micros">Micros</a>
+          @if (auth.esAdmin()) {
+            <a routerLink="/rutas">Rutas</a>
+            <a routerLink="/empresas">Empresas</a>
+            <a routerLink="/micros">Micros</a>
+            <a routerLink="/choferes">Choferes</a>
+            <button type="button" (click)="auth.salir()">Salir</button>
+          } @else if (auth.esChofer()) {
+            <a routerLink="/chofer">Mi recorrido</a>
+            <button type="button" (click)="auth.salir()">Salir</button>
+          } @else {
+            <a routerLink="/ingresar">? Ingresar</a>
+          }
           <button type="button" (click)="temaService.alternar()">? Tema: {{ nombreTema[temaService.tema()] }}</button>
         </nav>
       }
@@ -4266,6 +5269,8 @@ import * as L from 'leaflet';
 import { forkJoin, of } from 'rxjs';
 import { silencioso } from '../../interceptors/contexto';
 import { Eta, MapaService, MicroEnVivo, ParadaDeRuta, Paradero, RutaCercana, Sentido } from '../../services/mapa.service';
+import { AuthService } from '../../services/auth.service';
+import { PasajeroService } from '../../services/pasajero.service';
 import { NotificacionService } from '../../services/notificacion.service';
 import { NOMBRE_TEMA, TemaService } from '../../services/tema.service';
 import { APARIENCIA_BASE, Apariencia, colorSeguro, esc, htmlMicro } from '../../vehiculo/vehiculo';
@@ -4302,6 +5307,8 @@ export class MapaPage implements AfterViewInit, OnDestroy {
   private readonly service = inject(MapaService);
   private readonly notificacion = inject(NotificacionService);
   protected readonly temaService = inject(TemaService);
+  protected readonly auth = inject(AuthService);
+  private readonly pasajero = inject(PasajeroService);
   protected readonly nombreTema = NOMBRE_TEMA;
 
   readonly cercanas = signal<RutaCercana[]>([]);
@@ -4549,6 +5556,8 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     }).subscribe({
       next: ({ IDA, VUELTA }) => {
         this.paradasPorSentido = { IDA, VUELTA };
+        const cerca = this.masCercana(IDA);
+        if (cerca) this.pasajero.registrarConsulta(id, cerca.paradero.id);
         const mostrada = this.sentido() === 'VUELTA' ? VUELTA : IDA;
         this.paraderos.set(mostrada);
         const color = colorSeguro(this.rutaElegida()?.ruta.color);
@@ -5225,6 +6234,71 @@ export class RutaPage implements OnInit {
 }
 \end{lstlisting}
 
+\subsubsection{ms-frontend/src/app/services/auth.service.ts}
+Sesión del administrador o chofer: inicia y cierra sesión, guarda el token y detecta si venció.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { Observable, tap } from 'rxjs';
+import { silencioso } from '../interceptors/contexto';
+import { environment } from '../../environments/environment';
+
+export type Rol = 'ADMIN' | 'CHOFER';
+export interface Sesion { token: string; rol: Rol; nombre: string; }
+
+const CLAVE = 'trafiqueishon.sesion';
+
+/** Sesion de administrador o chofer. El pasajero NO inicia sesion: usa un alias anonimo (ver PasajeroService). */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  readonly sesion = signal<Sesion | null>(this.leer());
+  readonly rol = computed(() => this.sesion()?.rol ?? null);
+  readonly esAdmin = computed(() => this.rol() === 'ADMIN');
+  readonly esChofer = computed(() => this.rol() === 'CHOFER');
+  readonly token = computed(() => this.sesion()?.token ?? null);
+
+  loginAdmin(usuario: string, clave: string): Observable<Sesion> {
+    return this.http.post<Sesion>(`${environment.apiUrl}/auth/login`, { usuario, clave }, { context: silencioso() }).pipe(tap(s => this.guardar(s)));
+  }
+
+  loginChofer(codigo: string): Observable<Sesion> {
+    return this.http.post<Sesion>(`${environment.apiUrl}/auth/login`, { codigo }, { context: silencioso() }).pipe(tap(s => this.guardar(s)));
+  }
+
+  salir(): void {
+    this.sesion.set(null);
+    localStorage.removeItem(CLAVE);
+    this.router.navigateByUrl('/mapa');
+  }
+
+  /** El gateway dijo 401: la sesion vencio o fue revocada. */
+  expirada(): void {
+    if (!this.sesion()) return;
+    this.sesion.set(null);
+    localStorage.removeItem(CLAVE);
+    this.router.navigateByUrl('/ingresar');
+  }
+
+  private guardar(s: Sesion): void {
+    this.sesion.set(s);
+    localStorage.setItem(CLAVE, JSON.stringify(s));
+  }
+
+  private leer(): Sesion | null {
+    try {
+      const s = JSON.parse(localStorage.getItem(CLAVE) ?? 'null') as Sesion | null;
+      if (!s?.token) return null;
+      const exp = JSON.parse(atob(s.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp as number;
+      return exp * 1000 > Date.now() ? s : null;
+    } catch { return null; }
+  }
+}
+\end{lstlisting}
+
 \subsubsection{ms-frontend/src/app/services/empresa.service.ts}
 Cliente HTTP de empresas.
 
@@ -5458,6 +6532,66 @@ export class NotificacionService {
 }
 \end{lstlisting}
 
+\subsubsection{ms-frontend/src/app/services/pasajero.service.ts}
+Alias anónimo del pasajero: se crea al elegir una línea, guarda consultas solo si se activa «Ayudar a mejorar» y puede borrarse todo.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { catchError, map, Observable, of, switchMap } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { silencioso } from '../interceptors/contexto';
+
+const ID = 'trafiqueishon.pasajero', HIST = 'trafiqueishon.historial';
+
+/**
+ * Pasajero anonimo. El alias se crea solo cuando el pasajero hace algo util (elegir una linea), no al abrir la pagina:
+ * asi un robot que solo carga la pagina no llena la base, y el gateway limita ademas las altas por IP.
+ * Mientras el pasajero no active "Ayudar a mejorar", no se guarda ningun viaje.
+ */
+@Injectable({ providedIn: 'root' })
+export class PasajeroService {
+  private readonly http = inject(HttpClient);
+  private readonly url = `${environment.apiUrl}/pasajero`;
+  readonly alias = signal<string | null>(localStorage.getItem('trafiqueishon.alias'));
+  readonly ayudar = signal(localStorage.getItem(HIST) === '1');
+
+  /** Devuelve el id del pasajero, creandolo la primera vez. Si falla (limite, sin red) devuelve null y la app sigue igual. */
+  private asegurar(): Observable<string | null> {
+    const id = localStorage.getItem(ID);
+    if (id) return of(id);
+    const alias = 'pasajero-' + Math.random().toString(36).slice(2, 8);
+    return this.http.post<{ id: string; alias: string }>(this.url, { alias, proveedor: 'anonimo' }, { context: silencioso() }).pipe(
+      map(p => { localStorage.setItem(ID, p.id); localStorage.setItem('trafiqueishon.alias', p.alias); this.alias.set(p.alias); return p.id; }),
+      catchError(() => of(null)));
+  }
+
+  /** Registra que el pasajero consulto una linea/paradero. Solo si activo "Ayudar a mejorar". */
+  registrarConsulta(rutaId: number, paraderoId: number): void {
+    if (!this.ayudar()) return;
+    this.asegurar().pipe(switchMap(id => id ? this.http.post(`${this.url}/${id}/viajes`, { rutaId, paraderoId }, { context: silencioso() }) : of(null)),
+      catchError(() => of(null))).subscribe();
+  }
+
+  alternarAyuda(): void {
+    const nuevo = !this.ayudar();
+    this.ayudar.set(nuevo);
+    localStorage.setItem(HIST, nuevo ? '1' : '0');
+    this.asegurar().pipe(switchMap(id => id ? this.http.put(`${this.url}/${id}/historial`, { guardar: nuevo }, { context: silencioso() }) : of(null)),
+      catchError(() => of(null))).subscribe();
+  }
+
+  /** Borra todo lo del pasajero: su registro en el servidor y lo guardado en este navegador. */
+  borrarMisDatos(): void {
+    const id = localStorage.getItem(ID);
+    ['trafiqueishon.pasajero', 'trafiqueishon.alias', HIST].forEach(k => localStorage.removeItem(k));
+    this.alias.set(null);
+    this.ayudar.set(false);
+    if (id) this.http.delete(`${this.url}/${id}`, { context: silencioso() }).pipe(catchError(() => of(null))).subscribe();
+  }
+}
+\end{lstlisting}
+
 \subsubsection{ms-frontend/src/app/services/ruta.service.ts}
 Cliente HTTP de rutas.
 
@@ -5538,7 +6672,7 @@ export class TemaService {
 \end{lstlisting}
 
 \subsubsection{ms-frontend/src/app/vehiculo/vehiculo.ts}
-Dibujo de la micro: cuadrito de color con borde y bus de lado; paleta y validación de colores.
+Dibujo de la micro: círculo de color con borde blanco y bus de frente (oscuro si la micro es clara); paleta y validación de colores.
 
 \begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
 /**
@@ -5594,10 +6728,14 @@ export function contraste(hex: string): string {
   return luz > 0.62 ? '#0f172a' : '#ffffff';
 }
 
-const ICONO: Record<TipoVehiculo, { emoji: string; lado: number }> = {
-  BUS: { emoji: '[bus]', lado: 34 },
-  CUSTER: { emoji: '[bus]', lado: 30 },
-  COMBI: { emoji: '[combi]', lado: 27 }
+/** Tamano del circulo segun el tipo (el bus es el mas grande, la combi la mas chica). */
+const LADO: Record<TipoVehiculo, number> = { BUS: 36, CUSTER: 32, COMBI: 28 };
+
+/** Bus de frente, igual al de TrafiTrack: carroceria blanca y ventanas del color de la micro. Si la micro es clara, el bus se dibuja oscuro para que se vea. */
+const busSvg = (px: number, color: string): string => {
+  const claro = contraste(color) === '#0f172a';
+  const casco = claro ? '#0f172a' : '#fff', hueco = claro ? '#ffffff' : color;
+  return `<svg viewBox="0 0 32 32" width="${px}" height="${px}" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="${casco}"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="${hueco}"/><circle cx="10.5" cy="19" r="1.8" fill="${hueco}"/><circle cx="21.5" cy="19" r="1.8" fill="${hueco}"/><rect x="8" y="24" width="4" height="4" rx="1" fill="${casco}"/><rect x="20" y="24" width="4" height="4" rx="1" fill="${casco}"/></svg>`;
 };
 
 /** Colores efectivos del cuadrito: carroceria (o el color de la linea), segundo tono y borde. */
@@ -5610,7 +6748,7 @@ function pintar(ap: Apariencia, colorLinea: string): { fondo: string; borde: str
 }
 
 export interface OpcionesMicro {
-  /** Grados desde el norte: si va hacia el este el [bus] mira a la derecha; si va al oeste, a la izquierda. */
+  /** Se conserva por compatibilidad; el bus se dibuja siempre de frente, como en TrafiTrack. */
   rumbo?: number;
   /** Multiplicador de tamano (zoom). */
   escala?: number;
@@ -5621,13 +6759,13 @@ export interface OpcionesMicro {
 
 /** HTML del carrito para el mapa y las vistas previas. Todo el texto viene escapado y los colores validados. */
 export function htmlMicro(ap: Apariencia, colorLinea: string, o: OpcionesMicro = {}): string {
-  const { emoji, lado } = ICONO[ap.tipo];
+  const lado = LADO[ap.tipo];
   const { fondo, borde } = pintar(ap, colorLinea);
   const t = Math.round(lado * (o.escala ?? 1));
-  const mirarDerecha = o.rumbo !== undefined && Math.sin((o.rumbo * Math.PI) / 180) > 0;   // este
+  const cuerpo = esHex(ap.colorCarroceria) ? ap.colorCarroceria : colorSeguro(colorLinea);
   const etiqueta = o.etiqueta ? `<span class="pill">${esc(o.etiqueta)}</span>` : '';
   return `<div class="micro-tile${o.resaltada ? ' sel' : ''}" style="--t:${t}px">
-    <div class="cuerpo" style="background:${fondo};border-color:${borde}"><span class="emo" style="transform:scaleX(${mirarDerecha ? -1 : 1})">${emoji}</span></div>${etiqueta}</div>`;
+    <div class="cuerpo" style="background:${fondo};border-color:${borde}">${busSvg(Math.round(t * 0.62), cuerpo)}</div>${etiqueta}</div>`;
 }
 \end{lstlisting}
 
@@ -5656,16 +6794,25 @@ Página base de Angular.
 
 \begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <title>Trafiqueishon · Rutas de Juliaca</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icono-192.png">
+  <meta name="theme-color" content="#0e0f55">
+  <meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
   <app-root></app-root>
+  <script>
+    if ('serviceWorker' in navigator) {
+      addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>
 \end{lstlisting}
@@ -6078,6 +7225,12 @@ services:
       <<: *env
       EUREKA_INSTANCE_HOST: ms-gateway-server
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_CLAVE: ${ADMIN_CLAVE:-}
+      JWT_SECRETO: ${JWT_SECRETO:-}
+      CONFIAR_CLOUDFLARE: ${CONFIAR_CLOUDFLARE:-false}
+      DATOS_DIR: /data
+    volumes: ["gatewaydata:/data"]
     depends_on:
       ms-eureka-server: {condition: service_healthy}
     ports: ["8080:8080"]
@@ -6088,6 +7241,7 @@ services:
     depends_on: [ms-gateway-server]
 
 volumes:
+  gatewaydata:
   pgdata:
   mysqldata:
   redisdata:
@@ -6122,10 +7276,16 @@ CONFIG_GIT_USER=Danielitosfera
 CONFIG_GIT_TOKEN=token-de-acceso-personal
 FRONTEND_URL=http://localhost:4200
 SIMULACION=true   # micros virtuales de demostracion; false en produccion
+
+# --- Acceso (login) ---
+ADMIN_USUARIO=admin
+ADMIN_CLAVE=cambia-esto-clave-larga      # minimo 8 caracteres; si queda vacia se genera una temporal y sale en el log del gateway
+JWT_SECRETO=cambia-esto-32-caracteres-al-azar   # firma de las sesiones: openssl rand -hex 32
+CONFIAR_CLOUDFLARE=false                 # true SOLO si el gateway esta detras de Cloudflare (lee la IP real de CF-Connecting-IP)
 \end{lstlisting}
 
 \section{Pruebas automáticas}
-Hay 33 pruebas en 5 archivos (460 líneas), que se ejecutan con \texttt{mvn test} dentro de cada servicio. Verifican las reglas de la flota (placa y RUC únicos, asignaciones de una misma empresa, apariencia de las micros), la geometría y simplificación de trazados, la proyección sobre el recorrido, el cálculo del tiempo de llegada y la privacidad del pasajero. Las consultas espaciales de PostGIS y la interfaz Angular se verificaron manualmente.
+Hay 41 pruebas en 6 archivos (565 líneas), que se ejecutan con \texttt{mvn test} dentro de cada servicio. Verifican el acceso (token, bloqueo por intentos, códigos de chofer, límites y permisos), las reglas de la flota (placa y RUC únicos, asignaciones de una misma empresa, apariencia de las micros), la geometría y simplificación de trazados, la proyección sobre el recorrido, el cálculo del tiempo de llegada y la privacidad del pasajero. Las consultas espaciales de PostGIS y la interfaz Angular se verificaron manualmente.
 
 \subsubsection{ms-flota-service/src/test/java/com/ejemplo/msflota/service/FlotaServiceImplTest.java}
 Contiene 9 pruebas.
@@ -6291,6 +7451,117 @@ class FlotaServiceImplTest {
 
         assertThat(service.apariencias()).containsOnlyKeys("SIM-L1I1");
         assertThat(service.apariencias().get("SIM-L1I1").tipo()).isEqualTo(TipoVehiculo.COMBI);
+    }
+}
+\end{lstlisting}
+
+\subsubsection{ms-gateway-server/src/test/java/com/ejemplo/msgatewayserver/seguridad/SeguridadTest.java}
+Contiene 8 pruebas.
+
+\begin{lstlisting}[numbers=left,numberstyle=\tiny,numbersep=5pt,xleftmargin=1.6em,basicstyle=\ttfamily\scriptsize]
+package com.ejemplo.msgatewayserver.seguridad;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.Base64;
+
+import static com.ejemplo.msgatewayserver.seguridad.AutorizacionFilter.Requisito.*;
+import com.ejemplo.msgatewayserver.seguridad.AutorizacionFilter.Requisito;
+import static org.junit.jupiter.api.Assertions.*;
+
+class SeguridadTest {
+
+    private final Jwt jwt = new Jwt("secreto-de-prueba-123456");
+
+    @Test
+    void tokenValidoSeLee() {
+        var c = jwt.validar(jwt.crear("admin", "ADMIN", 60));
+        assertTrue(c.isPresent());
+        assertEquals("ADMIN", c.get().rol());
+        assertEquals("admin", c.get().sub());
+    }
+
+    @Test
+    void tokenVencidoOManipuladoSeRechaza() {
+        assertTrue(jwt.validar(jwt.crear("admin", "ADMIN", -5)).isEmpty());
+        String t = jwt.crear("juan", "CHOFER", 60);
+        String[] p = t.split("\\.");
+        String carga = new String(Base64.getUrlDecoder().decode(p[1])).replace("CHOFER", "ADMIN");
+        String falso = p[0] + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(carga.getBytes()) + "." + p[2];
+        assertTrue(jwt.validar(falso).isEmpty(), "cambiar el rol invalida la firma");
+        assertTrue(new Jwt("otro-secreto-distinto-1").validar(t).isEmpty());
+        assertTrue(jwt.validar("basura").isEmpty());
+        assertTrue(jwt.validar(null).isEmpty());
+    }
+
+    @Test
+    void loginAdminYBloqueoPorFallos(@TempDir Path dir) {
+        var codigos = new CodigosChofer(dir.resolve("c.txt"));
+        var a = new Autenticacion("admin", "clave-larga-1", jwt, codigos, 60);
+        assertEquals(Autenticacion.Resultado.OK, a.loginAdmin("1.1.1.1", "admin", "clave-larga-1").resultado());
+        for (int i = 0; i < 4; i++) assertEquals(Autenticacion.Resultado.INVALIDO, a.loginAdmin("2.2.2.2", "admin", "mala").resultado());
+        assertEquals(Autenticacion.Resultado.BLOQUEADO, a.loginAdmin("2.2.2.2", "admin", "mala").resultado());
+        assertEquals(Autenticacion.Resultado.BLOQUEADO, a.loginAdmin("2.2.2.2", "admin", "clave-larga-1").resultado(), "bloqueado aunque acierte");
+        assertEquals(Autenticacion.Resultado.OK, a.loginAdmin("3.3.3.3", "admin", "clave-larga-1").resultado(), "otra IP no se afecta");
+    }
+
+    @Test
+    void choferConCodigoYRevocacion(@TempDir Path dir) {
+        var codigos = new CodigosChofer(dir.resolve("c.txt"));
+        var a = new Autenticacion("admin", "clave-larga-1", jwt, codigos, 60);
+        var cod = codigos.emitir("Juan Perez");
+        var s = a.loginChofer("1.1.1.1", cod.codigo().toLowerCase());
+        assertEquals(Autenticacion.Resultado.OK, s.resultado());
+        assertEquals("CHOFER", s.rol());
+        assertTrue(a.validar(s.token()).isPresent());
+        codigos.revocar(cod.codigo());
+        assertTrue(a.validar(s.token()).isEmpty(), "codigo revocado = sin acceso");
+        assertEquals(Autenticacion.Resultado.INVALIDO, a.loginChofer("1.1.1.1", "NOEXISTE").resultado());
+        assertEquals(8, cod.codigo().length());
+    }
+
+    @Test
+    void codigosSePersisten(@TempDir Path dir) {
+        var f = dir.resolve("sub/c.txt");
+        var c = new CodigosChofer(f).emitir("Maria|Quispe");
+        var otra = new CodigosChofer(f);
+        assertNotNull(otra.buscar(c.codigo()));
+        assertThrows(IllegalArgumentException.class, () -> otra.emitir("  "));
+    }
+
+    @Test
+    void limitadorCortaAlPasarElMaximo() {
+        var l = new LimiteTasa();
+        for (int i = 0; i < 3; i++) assertTrue(l.permitir("ip", 3));
+        assertFalse(l.permitir("ip", 3));
+        assertTrue(l.permitir("otra", 3));
+    }
+
+    @Test
+    void quienPuedeHacerQue() {
+        assertEquals(PUBLICO, Requisito.de("GET", "/ruta/cercanas"));
+        assertEquals(PUBLICO, Requisito.de("GET", "/seguimiento/micros"));
+        assertEquals(PUBLICO, Requisito.de("POST", "/pasajero"));
+        assertEquals(PUBLICO, Requisito.de("POST", "/auth/login"));
+        assertEquals(CHOFER_O_ADMIN, Requisito.de("POST", "/seguimiento/posicion"));
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("POST", "/micro"));
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("DELETE", "/empresa/3"));
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("PUT", "/ruta/1"));
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("GET", "/chofer"));
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("GET", "/ms-flota-service/chofer"), "el descubrimiento no es una puerta trasera");
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("GET", "/auth/codigos"));
+        assertEquals(CHOFER_O_ADMIN, Requisito.de("GET", "/auth/yo"));
+        assertEquals(AUTENTICADO_ADMIN, Requisito.de("GET", "/rutaX"), "prefijos parecidos no cuentan como publicos");
+    }
+
+    @Test
+    void origenesPermitidosAceptaElValorPorDefecto() {
+        var p = new PropiedadesSeguridad();
+        assertTrue(p.origenesPermitidos().contains("http://localhost:4200"));
+        p.setFrontendUrl("https://rutas.ejemplo.pe/");
+        assertTrue(p.origenesPermitidos().contains("https://rutas.ejemplo.pe"));
     }
 }
 \end{lstlisting}

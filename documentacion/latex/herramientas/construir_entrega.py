@@ -244,7 +244,25 @@ def uso(curso, docente, autores):
     cuerpo = cuerpo.replace("Este manual explica, con palabras sencillas", "Este manual de uso explica, con palabras sencillas", 1)
     return marco("Manual de uso", "Trafiqueishon – Rutas de Juliaca: manual de uso", "¿Mi micro va a pasar y cuánto falta?", cuerpo, referencias(usu), curso, docente, autores)
 
-GENERADORES = {"Manual_Instalacion": instalacion, "Manual_Configuracion": configuracion, "Manual_Uso": uso}
+def codigo(curso, docente, autores):
+    """Manual del codigo fuente: lo escribe generar_codigo_fuente.py leyendo el codigo real; aqui solo se le pone la portada del curso."""
+    t = (AQUI / "Trafiqueishon_Codigo_Fuente.tex").read_text()
+    cuerpo = t[t.index(r"\tableofcontents"):]
+    autoria = "\\\\".join(autores) + "\\\\[0.8em]Universidad Nacional de Juliaca\\\\Carrera de Ingeniería de Software y Sistemas\\\\" + curso + "\\\\Docente: " + docente
+    return rf"""\documentclass[12pt,a4paper]{{article}}
+\usepackage{{trafiqueishon}}
+\graphicspath{{{{../../}}{{../../logos/}}}}
+\encabezadocorto{{Manual del código fuente}}
+\title{{Trafiqueishon – Rutas de Juliaca: manual del código fuente\\[0.4em]\large Arquitectura de microservicios, algoritmos y código}}
+\author{{{autoria}}}
+\date{{{FECHA}}}
+\pretitle{{\begin{{center}}\includegraphics[height=2.1cm]{{logo-universidad.png}}\hspace{{1.6cm}}\includegraphics[height=2.2cm]{{logo-carrera.png}}\\[2cm]\LARGE\bfseries}}
+
+\begin{{document}}
+\maketitle
+{cuerpo}"""
+
+GENERADORES = {"Manual_Instalacion": instalacion, "Manual_Configuracion": configuracion, "Manual_Uso": uso, "Manual_Codigo_Fuente": codigo}
 
 def compilar(carpeta: Path, nombre: str):
     for _ in range(2):
