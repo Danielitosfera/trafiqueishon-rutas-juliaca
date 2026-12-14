@@ -51,10 +51,14 @@ export function contraste(hex: string): string {
   return luz > 0.62 ? '#0f172a' : '#ffffff';
 }
 
-const ICONO: Record<TipoVehiculo, { emoji: string; lado: number }> = {
-  BUS: { emoji: '🚌', lado: 34 },
-  CUSTER: { emoji: '🚌', lado: 30 },
-  COMBI: { emoji: '🚐', lado: 27 }
+/** Tamano del circulo segun el tipo (el bus es el mas grande, la combi la mas chica). */
+const LADO: Record<TipoVehiculo, number> = { BUS: 36, CUSTER: 32, COMBI: 28 };
+
+/** Bus de frente, igual al de TrafiTrack: carroceria blanca y ventanas del color de la micro. Si la micro es clara, el bus se dibuja oscuro para que se vea. */
+const busSvg = (px: number, color: string): string => {
+  const claro = contraste(color) === '#0f172a';
+  const casco = claro ? '#0f172a' : '#fff', hueco = claro ? '#ffffff' : color;
+  return `<svg viewBox="0 0 32 32" width="${px}" height="${px}" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="${casco}"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="${hueco}"/><circle cx="10.5" cy="19" r="1.8" fill="${hueco}"/><circle cx="21.5" cy="19" r="1.8" fill="${hueco}"/><rect x="8" y="24" width="4" height="4" rx="1" fill="${casco}"/><rect x="20" y="24" width="4" height="4" rx="1" fill="${casco}"/></svg>`;
 };
 
 /** Colores efectivos del cuadrito: carroceria (o el color de la linea), segundo tono y borde. */
@@ -67,7 +71,7 @@ function pintar(ap: Apariencia, colorLinea: string): { fondo: string; borde: str
 }
 
 export interface OpcionesMicro {
-  /** Grados desde el norte: si va hacia el este el 🚌 mira a la derecha; si va al oeste, a la izquierda. */
+  /** Se conserva por compatibilidad; el bus se dibuja siempre de frente, como en TrafiTrack. */
   rumbo?: number;
   /** Multiplicador de tamano (zoom). */
   escala?: number;
@@ -78,11 +82,11 @@ export interface OpcionesMicro {
 
 /** HTML del carrito para el mapa y las vistas previas. Todo el texto viene escapado y los colores validados. */
 export function htmlMicro(ap: Apariencia, colorLinea: string, o: OpcionesMicro = {}): string {
-  const { emoji, lado } = ICONO[ap.tipo];
+  const lado = LADO[ap.tipo];
   const { fondo, borde } = pintar(ap, colorLinea);
   const t = Math.round(lado * (o.escala ?? 1));
-  const mirarDerecha = o.rumbo !== undefined && Math.sin((o.rumbo * Math.PI) / 180) > 0;   // este
+  const cuerpo = esHex(ap.colorCarroceria) ? ap.colorCarroceria : colorSeguro(colorLinea);
   const etiqueta = o.etiqueta ? `<span class="pill">${esc(o.etiqueta)}</span>` : '';
   return `<div class="micro-tile${o.resaltada ? ' sel' : ''}" style="--t:${t}px">
-    <div class="cuerpo" style="background:${fondo};border-color:${borde}"><span class="emo" style="transform:scaleX(${mirarDerecha ? -1 : 1})">${emoji}</span></div>${etiqueta}</div>`;
+    <div class="cuerpo" style="background:${fondo};border-color:${borde}">${busSvg(Math.round(t * 0.62), cuerpo)}</div>${etiqueta}</div>`;
 }

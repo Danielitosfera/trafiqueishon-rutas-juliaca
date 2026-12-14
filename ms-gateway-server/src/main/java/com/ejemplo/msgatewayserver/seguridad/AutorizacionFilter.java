@@ -30,7 +30,11 @@ public class AutorizacionFilter implements WebFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange ex, WebFilterChain chain) {
         HttpMethod metodo = ex.getRequest().getMethod();
         String path = ex.getRequest().getURI().getPath();
-        if (HttpMethod.OPTIONS.equals(metodo)) return chain.filter(ex);                       // CORS previo
+        if (HttpMethod.OPTIONS.equals(metodo)) {                                               // CORS previo
+            if (!path.startsWith("/auth")) return chain.filter(ex);                           // las rutas proxy las atiende globalcors
+            return preflight(ex);                                                              // /auth/** es del propio gateway: globalcors no lo cubre
+        }
+        if (path.startsWith("/auth")) permitirOrigen(ex);                                       // /auth/** no pasa por globalcors
         String ip = ClienteIp.de(ex.getRequest(), props.isConfiarCloudflare());
 
         if (!limite.permitir("g:" + ip, props.getLimiteGeneral())) return rechazar(ex, HttpStatus.TOO_MANY_REQUESTS);
@@ -43,6 +47,33 @@ public class AutorizacionFilter implements WebFilter, Ordered {
             case CHOFER_O_ADMIN: return exigir(ex, chain, "CHOFER", "ADMIN");
             default: return exigir(ex, chain, "ADMIN");
         }
+    }
+
+    private void permitirOrigen(ServerWebExchange ex) {
+        String origen = ex.getRequest().getHeaders().getOrigin();
+        if (origen != null && props.origenesPermitidos().contains(origen)) {
+            var h = ex.getResponse().getHeaders();
+            h.set("Access-Control-Allow-Origin", origen);
+            h.set("Access-Control-Allow-Credentials", "true");
+            h.set("Vary", "Origin");
+        }
+    }
+
+    private Mono<Void> preflight(ServerWebExchange ex) {
+        String origen = ex.getRequest().getHeaders().getOrigin();
+        if (origen != null && props.origenesPermitidos().contains(origen)) {
+            var h = ex.getResponse().getHeaders();
+            h.add("Access-Control-Allow-Origin", origen);
+            h.add("Access-Control-Allow-Credentials", "true");
+            h.add("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+            h.add("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, X-Client");
+            h.add("Access-Control-Max-Age", "3600");
+            h.add("Vary", "Origin");
+            ex.getResponse().setStatusCode(HttpStatus.OK);
+        } else {
+            ex.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+        }
+        return ex.getResponse().setComplete();
     }
 
     private Mono<Void> exigir(ServerWebExchange ex, WebFilterChain chain, String... roles) {
@@ -58,9 +89,9 @@ public class AutorizacionFilter implements WebFilter, Ordered {
         ex.getResponse().setStatusCode(estado);
         String origen = ex.getRequest().getHeaders().getOrigin();     // sin esto el navegador ve un error de CORS en vez del 401/429
         if (origen != null && props.origenesPermitidos().contains(origen)) {
-            ex.getResponse().getHeaders().add("Access-Control-Allow-Origin", origen);
-            ex.getResponse().getHeaders().add("Access-Control-Allow-Credentials", "true");
-            ex.getResponse().getHeaders().add("Vary", "Origin");
+            ex.getResponse().getHeaders().set("Access-Control-Allow-Origin", origen);
+            ex.getResponse().getHeaders().set("Access-Control-Allow-Credentials", "true");
+            ex.getResponse().getHeaders().set("Vary", "Origin");
         }
         if (estado == HttpStatus.TOO_MANY_REQUESTS) ex.getResponse().getHeaders().add("Retry-After", "60");
         return ex.getResponse().setComplete();

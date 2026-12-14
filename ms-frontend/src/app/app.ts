@@ -22,7 +22,7 @@ export class App {
     this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(e => (e as NavigationEnd).urlAfterRedirects)),
     { initialValue: this.router.url });
   /** En el mapa no hay barra superior: el menu va dentro del panel flotante, como en TrafiTrack. */
-  protected readonly enMapa = computed(() => this.url().startsWith('/mapa') || this.url() === '/' || this.url().startsWith('/ingresar') || this.url().startsWith('/chofer'));
+  protected readonly enMapa = computed(() => this.url().startsWith('/mapa') || this.url() === '/' || this.url().startsWith('/ingresar') || /^\/chofer(\?|$)/.test(this.url()));
   protected readonly auth = inject(AuthService);
   protected readonly loading = inject(LoadingService);
   protected readonly notificacion = inject(NotificacionService);
