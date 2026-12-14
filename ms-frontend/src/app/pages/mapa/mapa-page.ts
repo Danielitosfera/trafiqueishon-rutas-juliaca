@@ -6,6 +6,8 @@ import * as L from 'leaflet';
 import { forkJoin, of } from 'rxjs';
 import { silencioso } from '../../interceptors/contexto';
 import { Eta, MapaService, MicroEnVivo, ParadaDeRuta, Paradero, RutaCercana, Sentido } from '../../services/mapa.service';
+import { AuthService } from '../../services/auth.service';
+import { PasajeroService } from '../../services/pasajero.service';
 import { NotificacionService } from '../../services/notificacion.service';
 import { NOMBRE_TEMA, TemaService } from '../../services/tema.service';
 import { APARIENCIA_BASE, Apariencia, colorSeguro, esc, htmlMicro } from '../../vehiculo/vehiculo';
@@ -42,6 +44,8 @@ export class MapaPage implements AfterViewInit, OnDestroy {
   private readonly service = inject(MapaService);
   private readonly notificacion = inject(NotificacionService);
   protected readonly temaService = inject(TemaService);
+  protected readonly auth = inject(AuthService);
+  private readonly pasajero = inject(PasajeroService);
   protected readonly nombreTema = NOMBRE_TEMA;
 
   readonly cercanas = signal<RutaCercana[]>([]);
@@ -289,6 +293,8 @@ export class MapaPage implements AfterViewInit, OnDestroy {
     }).subscribe({
       next: ({ IDA, VUELTA }) => {
         this.paradasPorSentido = { IDA, VUELTA };
+        const cerca = this.masCercana(IDA);
+        if (cerca) this.pasajero.registrarConsulta(id, cerca.paradero.id);
         const mostrada = this.sentido() === 'VUELTA' ? VUELTA : IDA;
         this.paraderos.set(mostrada);
         const color = colorSeguro(this.rutaElegida()?.ruta.color);

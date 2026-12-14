@@ -119,6 +119,12 @@ services:
       <<: *env
       EUREKA_INSTANCE_HOST: ms-gateway-server
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_CLAVE: ${ADMIN_CLAVE:-}
+      JWT_SECRETO: ${JWT_SECRETO:-}
+      CONFIAR_CLOUDFLARE: ${CONFIAR_CLOUDFLARE:-false}
+      DATOS_DIR: /data
+    volumes: ["gatewaydata:/data"]
     depends_on:
       ms-eureka-server: {condition: service_healthy}
     ports: ["8080:8080"]
@@ -129,6 +135,7 @@ services:
     depends_on: [ms-gateway-server]
 
 volumes:
+  gatewaydata:
   pgdata:
   mysqldata:
   redisdata:

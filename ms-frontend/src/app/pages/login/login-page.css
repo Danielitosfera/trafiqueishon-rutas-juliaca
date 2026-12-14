@@ -1,0 +1,21 @@
+.ingreso { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--fondo); }
+.tarjeta { width: 100%; max-width: 440px; background: var(--superficie); border-radius: 16px; box-shadow: var(--sombra); padding: 22px; display: grid; gap: 14px; }
+.volver { color: var(--suave); text-decoration: none; font-size: 13px; font-weight: 600; }
+.cab { display: flex; gap: 12px; align-items: center; }
+.cab h1 { margin: 0; font-size: 20px; } .cab small { color: var(--suave); }
+.logo { width: 44px; height: 44px; border-radius: 12px; background: #2563eb; display: grid; place-items: center; flex: none; }
+.modos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 12px; }
+.modos button { display: grid; gap: 2px; justify-items: center; padding: 9px 4px; font-size: 20px; background: transparent; color: var(--suave); border-radius: 9px; }
+.modos button span { font-size: 12.5px; font-weight: 600; }
+.modos button.on { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 3px rgba(15, 23, 42, .18); filter: none; }
+form { display: grid; gap: 12px; }
+form label, .tarjeta > label:not(.check) { display: grid; gap: 5px; font-size: 13px; color: var(--suave); font-weight: 500; }
+p { margin: 0; color: var(--suave); font-size: 14px; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie-2); font-size: 14px; color: var(--texto); }
+.check input { margin-top: 3px; } .check small { color: var(--suave); }
+.alias { font-size: 13px; }
+.enlace { padding: 0; background: none; color: var(--acento); border: none; font-weight: 600; text-decoration: underline; }
+.error { color: var(--peligro); font-weight: 600; }
+.nota { color: var(--suave); }
+.boton, form button { display: block; text-align: center; padding: 11px 14px; border-radius: 10px; background: var(--acento); color: var(--sobre-acento); font-weight: 700; text-decoration: none; }
+form button:disabled { opacity: .5; cursor: not-allowed; }

@@ -9,7 +9,7 @@ RUN mvn -q -B package -DskipTests
 # Run
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN useradd -r -u 1001 app
+RUN useradd -r -u 1001 app && mkdir /data && chown app /data
 COPY --from=build /app/target/*.jar app.jar
 USER app
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=75","-jar","app.jar"]

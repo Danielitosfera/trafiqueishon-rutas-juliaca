@@ -5,3 +5,16 @@ spring:
     active: development
   config:
     import: optional:configserver:http://${CONFIG_USER:root}:${CONFIG_PASSWORD:123456}@${CONFIG_HOST:localhost}:7070
+
+# Seguridad del gateway (los secretos NO van en Git: vienen de variables de entorno / .env)
+trafiqueishon:
+  seguridad:
+    admin-usuario: ${ADMIN_USUARIO:admin}
+    admin-clave: ${ADMIN_CLAVE:}          # vacia = se genera una clave temporal y se imprime en el log
+    jwt-secreto: ${JWT_SECRETO:}          # vacio = secreto temporal (las sesiones mueren al reiniciar)
+    ttl-horas: ${SESION_HORAS:8}
+    datos-dir: ${DATOS_DIR:datos}
+    confiar-cloudflare: ${CONFIAR_CLOUDFLARE:false}
+    limite-general: ${LIMITE_GENERAL:600}      # peticiones por minuto y por IP
+    limite-pasajero: ${LIMITE_PASAJERO:10}     # altas de alias por minuto y por IP
+    frontend-url: ${FRONTEND_URL:http://localhost:4200}

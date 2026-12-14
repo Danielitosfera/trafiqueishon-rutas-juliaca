@@ -1,0 +1,29 @@
+<div class="ingreso">
+  <section class="tarjeta">
+    <a class="volver" routerLink="/mapa">‹ Ver el mapa</a>
+    <div class="cab">
+      <span class="logo" aria-hidden="true">🚌</span>
+      <div><h1>Hola, {{ auth.sesion()?.nombre }}</h1><small>Pantalla del chofer</small></div>
+    </div>
+    <label>Tu micro
+      <select [(ngModel)]="placa" [disabled]="transmitiendo()">
+        <option value="" disabled>Selecciona la placa…</option>
+        @for (m of lista(); track m.placa) { <option [value]="m.placa">{{ m.placa }} · Línea {{ m.ruta?.codigo ?? m.rutaId }}</option> }
+      </select>
+    </label>
+    <label>Sentido
+      <select [(ngModel)]="sentido" [disabled]="transmitiendo()">
+        <option value="IDA">Ida</option>
+        <option value="VUELTA">Vuelta</option>
+      </select>
+    </label>
+    <p role="status"><b>{{ estado() }}</b>@if (enviadas() > 0) { · {{ enviadas() }} envíos }</p>
+    @if (!transmitiendo()) {
+      <button class="boton" type="button" (click)="iniciar()" [disabled]="!placa">Iniciar recorrido</button>
+    } @else {
+      <button class="boton peligro" type="button" (click)="detener()">Terminar recorrido</button>
+    }
+    <button type="button" class="enlace" (click)="auth.salir()">Cerrar sesión</button>
+    <small class="nota">Mantén esta pantalla abierta mientras conduces. Solo se comparte la posición de la micro, nunca la de los pasajeros.</small>
+  </section>
+</div>

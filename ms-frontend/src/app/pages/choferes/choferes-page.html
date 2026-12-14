@@ -1,0 +1,22 @@
+<section class="card">
+  <h2>Nuevo código de chofer</h2>
+  <form class="form" (ngSubmit)="emitir()">
+    <label>Nombre del chofer
+      <input name="nombre" [(ngModel)]="nombre" maxlength="60" placeholder="Ej. Juan Pérez" required>
+    </label>
+    <div class="acciones"><button type="submit" [disabled]="!nombre.trim()">Generar código</button></div>
+  </form>
+  <small>Entrégale el código de 8 caracteres en persona. Con él entra por «Chofer» y comparte la posición de su micro.</small>
+</section>
+<section class="card">
+  <h2>Choferes con acceso</h2>
+  <table>
+    <thead><tr><th>Chofer</th><th>Código</th><th>Emitido</th><th></th></tr></thead>
+    <tbody>
+      @for (c of codigos(); track c.codigo) {
+        <tr><td>{{ c.nombre }}</td><td><code>{{ c.codigo }}</code></td><td>{{ c.emitido.slice(0, 10) }}</td>
+          <td class="acciones"><button type="button" class="peligro" (click)="revocar(c)">Revocar</button></td></tr>
+      } @empty { <tr><td colspan="4">Aún no hay códigos emitidos.</td></tr> }
+    </tbody>
+  </table>
+</section>

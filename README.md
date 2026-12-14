@@ -113,8 +113,22 @@ export GITHUB_USER=<usuario> GITHUB_TOKEN=<token personal con permiso repo>
 ./herramientas/subir-a-github.sh      # crea 2 repos PRIVADOS y sube trafiqueishon-rutas-juliaca y trafiqueishon-rutas-juliaca-config
 ```
 
+## Acceso y seguridad (tres modos)
+Pantalla `/ingresar` con tres modos:
+| Modo | Cómo entra | Qué puede hacer |
+|---|---|---|
+| **Pasajero** | Sin cuenta. Recibe un **alias anónimo** (`pasajero-xxxxxx`) al elegir su primera línea | Ver mapa y tiempos. Opcional: «Ayudar a mejorar» guarda sin nombre qué líneas consulta (90 días); «Borrar mis datos» lo elimina |
+| **Chofer** | Código de 8 caracteres que emite el administrador | Pantalla `/chofer`: elige su micro y comparte su GPS (`POST /seguimiento/posicion`) |
+| **Administrador** | Usuario y clave (`ADMIN_USUARIO`, `ADMIN_CLAVE`) | Rutas, empresas, micros y códigos de chofer (`/choferes`) |
+
+- El **Gateway** valida todo (token firmado HS256, 8 h). Sin token solo se puede **leer** (GET) rutas, paraderos, micros y seguimiento, y crear el alias del pasajero. Cualquier POST/PUT/DELETE de gestión exige administrador; la posición exige chofer o administrador. Lo que no figura exige administrador (también el descubrimiento `/ms-xxx/**`).
+- 5 claves/códigos erróneos desde una IP la bloquean 5 minutos. Los códigos de chofer se pueden **revocar** y su sesión muere al instante.
+- Límites por IP en el gateway: 600 peticiones/min (`LIMITE_GENERAL`) y 10 altas de alias/min (`LIMITE_PASAJERO`). El alias **no se crea al abrir la página** sino al usar una línea, para que un robot que solo carga la web no llene la base.
+- **Variables** (en `.env`, nunca en Git): `ADMIN_USUARIO`, `ADMIN_CLAVE` (mín. 8; si falta se genera una temporal que sale en el log del gateway), `JWT_SECRETO` (`openssl rand -hex 32`), `CONFIAR_CLOUDFLARE`. Los códigos de chofer se guardan en el volumen `gatewaydata`.
+- **Ataques de volumen (DDoS):** el límite por IP no basta contra miles de IP. En producción se pone **Cloudflare** delante: ver [CLOUDFLARE.md](CLOUDFLARE.md).
+
 ## Límites conocidos (honestos)
-- El login con Google **no está integrado**: `ms-pasajeros-service` guarda el `sub` que reciba, pero no verifica el token. En producción lo valida el Gateway.
+- El login con Google **no está integrado** (el pasajero usa alias anónimo). Administrador y chofer sí tienen acceso propio.
 - Sin choferes reales, las posiciones son simuladas; el ETA con GPS real necesitará filtrar ruido.
 - La capacidad para 10 000 usuarios simultáneos **no se midió**; el diseño está en AZURE.md.
-- No hay pantallas de choferes ni asignaciones (solo API). Los trazados de vuelta son el camino de ida al revés.
+- El administrador es **una sola cuenta** (usuario/clave por variable de entorno); no hay gestión de varios administradores. Los códigos de chofer no caducan hasta revocarlos. No hay pantalla de asignaciones. El id del alias está en el navegador del pasajero: quien lo conozca podría borrar ese alias. Los trazados de vuelta son el camino de ida al revés.

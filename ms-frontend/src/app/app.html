@@ -6,9 +6,13 @@
   </div>
   <nav>
     <a routerLink="/mapa" routerLinkActive="activo">Mapa</a>
-    <a routerLink="/rutas" routerLinkActive="activo">Rutas</a>
-    <a routerLink="/empresas" routerLinkActive="activo">Empresas</a>
-    <a routerLink="/micros" routerLinkActive="activo">Micros</a>
+    @if (auth.esAdmin()) {
+      <a routerLink="/rutas" routerLinkActive="activo">Rutas</a>
+      <a routerLink="/empresas" routerLinkActive="activo">Empresas</a>
+      <a routerLink="/micros" routerLinkActive="activo">Micros</a>
+      <a routerLink="/choferes" routerLinkActive="activo">Choferes</a>
+      <button class="tema" type="button" (click)="auth.salir()">Salir ({{ auth.sesion()?.nombre }})</button>
+    }
     <button class="tema" type="button" (click)="temaService.alternar()"
             [attr.aria-label]="'Cambiar el tema (ahora ' + nombreTema[temaService.tema()] + ')'">
       🎨<span class="tema-texto"> Tema: {{ nombreTema[temaService.tema()] }}</span>

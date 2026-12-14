@@ -1,0 +1,52 @@
+<div class="ingreso">
+  <section class="tarjeta">
+    <a class="volver" routerLink="/mapa">‹ Volver al mapa</a>
+    <div class="cab">
+      <span class="logo"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="#2563eb"/><circle cx="10.5" cy="19" r="1.8" fill="#2563eb"/><circle cx="21.5" cy="19" r="1.8" fill="#2563eb"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
+      <div><h1>Trafiqueishon</h1><small>Elige cómo quieres entrar</small></div>
+    </div>
+
+    <div class="modos" role="tablist">
+      <button type="button" role="tab" [class.on]="modo() === 'pasajero'" [attr.aria-selected]="modo() === 'pasajero'" (click)="elegir('pasajero')">🚏<span>Pasajero</span></button>
+      <button type="button" role="tab" [class.on]="modo() === 'chofer'" [attr.aria-selected]="modo() === 'chofer'" (click)="elegir('chofer')">🚌<span>Chofer</span></button>
+      <button type="button" role="tab" [class.on]="modo() === 'admin'" [attr.aria-selected]="modo() === 'admin'" (click)="elegir('admin')">🛠️<span>Administrador</span></button>
+    </div>
+
+    @switch (modo()) {
+      @case ('pasajero') {
+        <p>No necesitas cuenta. La aplicación te asigna un <b>alias anónimo</b> (por ejemplo <i>pasajero-k3x9ab</i>) la primera vez que eliges una línea. Tu ubicación no se guarda.</p>
+        <label class="check">
+          <input type="checkbox" [checked]="pasajero.ayudar()" (change)="pasajero.alternarAyuda()">
+          <span><b>Ayudar a mejorar la aplicación</b><br><small>Guarda, sin tu nombre, qué líneas y paraderos consultas. Se borra a los 90 días. Puedes desactivarlo cuando quieras.</small></span>
+        </label>
+        @if (pasajero.alias()) {
+          <p class="alias">Tu alias: <b>{{ pasajero.alias() }}</b> · <button type="button" class="enlace" (click)="pasajero.borrarMisDatos()">Borrar mis datos</button></p>
+        }
+        <a class="boton" routerLink="/mapa">Ver el mapa</a>
+      }
+      @case ('chofer') {
+        <p>Ingresa el código de 8 caracteres que te dio el administrador de tu empresa.</p>
+        <form (ngSubmit)="entrarChofer()">
+          <label>Código de chofer
+            <input name="codigo" [(ngModel)]="codigo" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Ej. K7M2QX9A" required>
+          </label>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          <button type="submit" [disabled]="enviando() || codigo.trim().length < 8">{{ enviando() ? 'Entrando…' : 'Entrar como chofer' }}</button>
+        </form>
+      }
+      @case ('admin') {
+        <form (ngSubmit)="entrarAdmin()">
+          <label>Usuario
+            <input name="usuario" [(ngModel)]="usuario" autocomplete="username" required>
+          </label>
+          <label>Clave
+            <input name="clave" type="password" [(ngModel)]="clave" autocomplete="current-password" required>
+          </label>
+          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+          <button type="submit" [disabled]="enviando() || !usuario || !clave">{{ enviando() ? 'Entrando…' : 'Entrar como administrador' }}</button>
+          <small class="nota">Tras 5 intentos fallidos se bloquea el acceso desde esta conexión por 5 minutos.</small>
+        </form>
+      }
+    }
+  </section>
+</div>

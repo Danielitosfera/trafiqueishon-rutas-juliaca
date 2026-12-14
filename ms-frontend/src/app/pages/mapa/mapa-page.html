@@ -19,15 +19,24 @@
       <div class="marca">
         <span class="logo"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect x="5" y="4" width="22" height="19" rx="5" fill="#fff"/><rect x="8" y="8" width="16" height="7" rx="1.5" fill="#2563eb"/><circle cx="10.5" cy="19" r="1.8" fill="#2563eb"/><circle cx="21.5" cy="19" r="1.8" fill="#2563eb"/><rect x="8" y="24" width="4" height="4" rx="1" fill="#fff"/><rect x="20" y="24" width="4" height="4" rx="1" fill="#fff"/></svg></span>
         <div><h1>Trafiqueishon</h1><small>Micros en vivo · Juliaca</small></div>
-        <button class="icb" type="button" (click)="menu.set(!menu())" title="Administración y tema" aria-label="Menú" [class.on]="menu()">⋯</button>
+        <button class="icb" type="button" (click)="menu.set(!menu())" title="Ingresar y tema" aria-label="Menú" [class.on]="menu()">⋯</button>
         <button class="icb" type="button" (click)="panelAbierto.set(false)" title="Ocultar panel" aria-label="Ocultar panel">‹</button>
       </div>
 
       @if (menu()) {
         <nav class="menu">
-          <a routerLink="/rutas">Rutas</a>
-          <a routerLink="/empresas">Empresas</a>
-          <a routerLink="/micros">Micros</a>
+          @if (auth.esAdmin()) {
+            <a routerLink="/rutas">Rutas</a>
+            <a routerLink="/empresas">Empresas</a>
+            <a routerLink="/micros">Micros</a>
+            <a routerLink="/choferes">Choferes</a>
+            <button type="button" (click)="auth.salir()">Salir</button>
+          } @else if (auth.esChofer()) {
+            <a routerLink="/chofer">Mi recorrido</a>
+            <button type="button" (click)="auth.salir()">Salir</button>
+          } @else {
+            <a routerLink="/ingresar">🔑 Ingresar</a>
+          }
           <button type="button" (click)="temaService.alternar()">🎨 Tema: {{ nombreTema[temaService.tema()] }}</button>
         </nav>
       }
